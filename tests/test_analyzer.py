@@ -38,14 +38,14 @@ class TestAnalyzer(FakeDocumentTestCase):
 
         local = t.node_at(1).to(T.Local)
 
-        x = t.var_at(2)
+        x = t.var_id_at(2)
         x_val = t.num_at(3)
         x_ref = t.var_ref_at(6)
 
         self.assertVarBinding(local, x, x_val)
         self.assertVarRef(x, x_ref)
 
-        y = t.var_at(4)
+        y = t.var_id_at(4)
         y_val = t.num_at(5)
         y_ref = t.var_ref_at(7)
 
@@ -62,14 +62,14 @@ class TestAnalyzer(FakeDocumentTestCase):
 
         obj = t.body.to(T.Object)
 
-        x = t.var_at(1)
+        x = t.var_id_at(1)
         x_val = t.num_at(2)
         x_ref = t.var_ref_at(3)
 
         self.assertVarBinding(obj, x, x_val)
         self.assertVarRef(x, x_ref)
 
-        y = t.var_at(5)
+        y = t.var_id_at(5)
         y_val = t.num_at(6)
         y_ref = t.var_ref_at(4)
 
@@ -85,7 +85,7 @@ class TestAnalyzer(FakeDocumentTestCase):
         )
 
         local = t.body.to(T.Local)
-        x = t.var_at(1)
+        x = t.var_id_at(1)
         x_val = t.num_at(2)
         x_ref1 = t.var_ref_at(3)
         x_ref2 = t.var_ref_at(4)
@@ -104,14 +104,14 @@ class TestAnalyzer(FakeDocumentTestCase):
         outer_local = t.node_at(1).to(T.Local)
         inner_local = t.node_at(4).to(T.Local)
 
-        x = t.var_at(2)
+        x = t.var_id_at(2)
         x_val = t.num_at(3)
         x_ref = t.var_ref_at(7)
 
         self.assertVarBinding(outer_local, x, x_val)
         self.assertVarRef(x, x_ref)
 
-        y = t.var_at(5)
+        y = t.var_id_at(5)
         y_val = t.num_at(6)
         y_ref = t.var_ref_at(8)
 
@@ -129,14 +129,14 @@ class TestAnalyzer(FakeDocumentTestCase):
         local = t.node_at(1).to(T.Local)
         obj = t.node_at(4).to(T.Object)
 
-        x = t.var_at(2)
+        x = t.var_id_at(2)
         x_val = t.num_at(3)
         x_ref = t.var_ref_at(5)
 
         self.assertVarBinding(local, x, x_val)
         self.assertVarRef(x, x_ref)
 
-        y = t.var_at(7)
+        y = t.var_id_at(7)
         y_val = t.num_at(8)
         y_ref = t.var_ref_at(6)
 
@@ -159,14 +159,14 @@ class TestAnalyzer(FakeDocumentTestCase):
         self.assertFieldBinding(obj, field=f1)
         self.assertFieldBinding(obj, field=f2)
 
-        v1 = t.var_at(5)
+        v1 = t.var_id_at(5)
         v1_val = t.num_at(6)
         v1_ref = t.var_ref_at(2)
 
         self.assertVarBinding(obj, v1, v1_val)
         self.assertVarRef(v1, v1_ref)
 
-        v2 = t.var_at(7)
+        v2 = t.var_id_at(7)
         v2_val = t.num_at(8)
         v2_ref = t.var_ref_at(4)
 
@@ -183,7 +183,7 @@ class TestAnalyzer(FakeDocumentTestCase):
 
         fn = t.body.to(T.Fn)
 
-        a = t.var_at(1)
+        a = t.var_id_at(1)
         a_param = t.node_at(1, 2).to(T.Param)
         a_ref1 = t.var_ref_at(4)
         a_ref2 = t.var_ref_at(7)
@@ -191,7 +191,7 @@ class TestAnalyzer(FakeDocumentTestCase):
         self.assertVarBinding(fn, a, a_param)
         self.assertVarRef(a, a_ref1, a_ref2)
 
-        b = t.var_at(3)
+        b = t.var_id_at(3)
         b_param = t.node_at(3, 4).to(T.Param)
         b_ref = t.var_ref_at(8)
 
@@ -200,7 +200,7 @@ class TestAnalyzer(FakeDocumentTestCase):
 
         local = t.node_at(5).to(T.Local)
 
-        c = t.var_at(6)
+        c = t.var_id_at(6)
         c_val = B.Plus(a_ref2, b_ref)
         c_ref = t.var_ref_at(9)
 
@@ -216,7 +216,7 @@ class TestAnalyzer(FakeDocumentTestCase):
             """
         )
 
-        p = t.var_at(2)
+        p = t.var_id_at(2)
         p_param = self.assertIsDefined(p.parent).to(T.Param)
         p_ref = t.var_ref_at(3)
 
@@ -232,13 +232,13 @@ class TestAnalyzer(FakeDocumentTestCase):
         )
 
         local = t.node_at(1).to(T.Local)
-        x = t.var_at(2)
+        x = t.var_id_at(2)
         x_val = t.num_at(3)
 
         self.assertVarBinding(local, x, x_val)
 
         spec = t.node_at(6).to(T.ForSpec)
-        k = t.var_at(7)
+        k = t.var_id_at(7)
         x_ref = t.var_ref_at(4)
         k_ref = t.var_ref_at(5)
 
@@ -256,14 +256,14 @@ class TestAnalyzer(FakeDocumentTestCase):
 
         obj_comp = t.body.to(T.ObjComp)
 
-        v1 = t.var_at(1)
+        v1 = t.var_id_at(1)
         v1_val = t.num_at(2)
         v1_ref = t.var_ref_at(4)
 
         self.assertVarBinding(obj_comp, v1, v1_val)
         self.assertVarRef(v1, v1_ref)
 
-        v2 = t.var_at(7)
+        v2 = t.var_id_at(7)
         v2_val = t.num_at(8)
         v2_ref = t.var_ref_at(5)
 
@@ -272,7 +272,7 @@ class TestAnalyzer(FakeDocumentTestCase):
 
         for_spec = t.node_at(9).to(T.ForSpec)
 
-        k = t.var_at(10)
+        k = t.var_id_at(10)
         k_ref1 = t.var_ref_at(3)
         k_ref2 = t.var_ref_at(6)
 

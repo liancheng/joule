@@ -58,8 +58,8 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
             )
         )
 
-        x = t.var_at(1)
-        y = t.var_at(2)
+        x = t.var_id_at(1)
+        y = t.var_id_at(2)
 
         self.assertVarDefined(index, t, x, t.at(3).end, t.at(4).end)
         self.assertVarDefined(index, t, y, t.at(5).end)
@@ -75,7 +75,7 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
             )
         )
 
-        f = t.node_at(1).to(T.Id.Field)
+        f = t.field_id_at(1)
         self.assertFieldDefined(index, t, f, t.at(2).end)
 
     def test_nested_field(self):
@@ -89,7 +89,7 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
             )
         )
 
-        f2 = t.node_at(1).to(T.Id.Field)
+        f2 = t.field_id_at(1)
         self.assertFieldDefined(index, t, f2, t.at(2).end)
 
     def test_field_in_nested_local(self):
@@ -103,7 +103,7 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
             )
         )
 
-        f = t.node_at(1).to(T.Id.Field)
+        f = t.field_id_at(1)
         self.assertFieldDefined(index, t, f, t.at(2).end)
 
     def test_returned_field(self):
@@ -117,7 +117,7 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
             )
         )
 
-        f = t.node_at(1).to(T.Id.Field)
+        f = t.field_id_at(1)
         self.assertFieldDefined(index, t, f, t.at(2).end)
 
     def test_field_multi_defs(self):
@@ -131,7 +131,7 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
             )
         )
 
-        f1 = t.node_at(1).to(T.Id.Field)
-        f2 = t.node_at(2).to(T.Id.Field)
+        f1 = t.field_id_at(1)
+        f2 = t.field_id_at(2)
 
         self.assertFieldDefined(index, t, [f1, f2], t.at(3).end)

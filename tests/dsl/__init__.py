@@ -206,7 +206,13 @@ class FakeDocument(Provisionable):
     def num_at(self, *marks: int) -> T.Num:
         return self.node_at(*marks).to(T.Num)
 
-    def var_at(self, *marks: int) -> T.Id.Var:
+    def field_id_at(self, *marks: int) -> T.Id.Field:
+        return self.node_at(*marks).to(T.Id.Field)
+
+    def field_ref_at(self, *marks: int) -> T.Id.FieldRef:
+        return self.node_at(*marks).to(T.Id.FieldRef)
+
+    def var_id_at(self, *marks: int) -> T.Id.Var:
         return self.node_at(*marks).to(T.Id.Var)
 
     def var_ref_at(self, *marks: int) -> T.Id.VarRef:
