@@ -110,8 +110,8 @@ class Analyzer(Visitor):
         obj.field_scope.bind(k, f.value)
 
     @override
-    def visit_var_ref_id(self, t: T.Id.VarRef):
+    def visit_var_ref(self, t: T.VarRef):
         for binding in maybe(self.var_scope.get(t.name)):
-            var = binding.id.to(T.Id.Var)
+            var = binding.id.to(T.VarId)
             t.var = var
             var.add_ref(t)

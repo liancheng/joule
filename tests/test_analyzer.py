@@ -4,7 +4,7 @@ from tests import FakeDocumentTestCase
 
 
 class TestAnalyzer(FakeDocumentTestCase):
-    def assertVarBinding(self, owner: T.Tree, var: T.Id.Var, target: T.Tree):
+    def assertVarBinding(self, owner: T.Tree, var: T.VarId, target: T.Tree):
         __tracebackhide__ = True
 
         binding = self.assertIsDefined(var.binding)
@@ -23,7 +23,7 @@ class TestAnalyzer(FakeDocumentTestCase):
         self.assertEqual(binding.scope.get(key.id.name), binding)
         self.assertEqual(binding.target, field.value)
 
-    def assertVarRef(self, var: T.Id.Var, *refs: T.Id.VarRef):
+    def assertVarRef(self, var: T.VarId, *refs: T.VarRef):
         __tracebackhide__ = True
         expected_refs = self.assertIsDefined(var.references)
         self.assertCountEqual(expected_refs, refs)

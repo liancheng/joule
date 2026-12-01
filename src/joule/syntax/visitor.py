@@ -16,22 +16,22 @@ class Visitor:
                 self.visit_document(t)
             case T.Expr():
                 self.visit_expr(t)
-            case T.Id.Field():
+            case T.FieldId():
                 self.visit_field_id(t)
-            case T.Id.FieldRef():
-                self.visit_field_ref_id(t)
-            case T.Id.ParamRef():
-                self.visit_param_ref_id(t)
-            case T.Id.Var():
-                self.visit_var_id(t)
+            case T.FieldRef():
+                self.visit_field_ref(t)
             case T.Param():
                 self.visit_param(t)
+            case T.ParamRef():
+                self.visit_param_ref(t)
             case T.Slice():
                 self.visit_slice(t)
+            case T.VarId():
+                self.visit_var_id(t)
 
     def visit_arg(self, t: T.Arg):
         if t.id is not None:
-            self.visit_param_ref_id(t.id)
+            self.visit_param_ref(t.id)
         self.visit_expr(t.value)
 
     def visit_array(self, t: T.Array):
@@ -107,8 +107,8 @@ class Visitor:
                 self.visit_field_access(t)
             case T.Fn():
                 self.visit_fn(t)
-            case T.Id.VarRef():
-                self.visit_var_ref_id(t)
+            case T.VarRef():
+                self.visit_var_ref(t)
             case T.If():
                 self.visit_if(t)
             case T.Import():
@@ -144,15 +144,15 @@ class Visitor:
 
     def visit_field_access(self, t: T.FieldAccess):
         self.visit_expr(t.target)
-        self.visit_field_ref_id(t.field)
+        self.visit_field_ref(t.field)
 
-    def visit_field_id(self, t: T.Id.Field):
+    def visit_field_id(self, t: T.FieldId):
         pass
 
     def visit_field_value(self, t: T.Field):
         self.visit_expr(t.value)
 
-    def visit_field_ref_id(self, t: T.Id.FieldRef):
+    def visit_field_ref(self, t: T.FieldRef):
         pass
 
     def visit_fn(self, t: T.Fn):
@@ -245,7 +245,7 @@ class Visitor:
         if t.default is not None:
             self.visit_expr(t.default)
 
-    def visit_param_ref_id(self, t: T.Id.ParamRef):
+    def visit_param_ref(self, t: T.ParamRef):
         pass
 
     def visit_paren(self, t: T.Paren):
@@ -278,8 +278,8 @@ class Visitor:
     def visit_unknown(self, t: T.Unknown):
         pass
 
-    def visit_var_id(self, t: T.Id.Var):
+    def visit_var_id(self, t: T.VarId):
         pass
 
-    def visit_var_ref_id(self, t: T.Id.VarRef):
+    def visit_var_ref(self, t: T.VarRef):
         pass
