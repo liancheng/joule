@@ -74,7 +74,7 @@ class TestImportResolver(FakeWorkspaceTestCase):
             self.assertResolved(
                 importer="d2/f2.jsonnet",
                 importee="../../f1.libsonnet",
-                resolved=f1.path.resolve(),
+                resolved=f1.path.resolve().as_posix(),
             )
 
     def test_dots_above_workspace_root_unresolved(self):
@@ -162,7 +162,7 @@ class TestImportResolver(FakeWorkspaceTestCase):
         with self.jpaths("a"):
             self.assertResolved(
                 importer="a/main.jsonnet",
-                importee=self.root.joinpath("b/lib.libsonnet"),
+                importee=self.root.joinpath("b/lib.libsonnet").as_posix(),
                 resolved="b/lib.libsonnet",
             )
 
@@ -177,7 +177,7 @@ class TestImportResolver(FakeWorkspaceTestCase):
         with self.jpaths("a"):
             self.assertResolved(
                 importer="a/main.jsonnet",
-                importee=self.root.joinpath("link/../lib.libsonnet"),
+                importee=self.root.joinpath("link/../lib.libsonnet").as_posix(),
                 # Absolute importee paths are returned as is without normalization.
                 resolved="link/../lib.libsonnet",
             )
