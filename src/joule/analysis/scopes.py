@@ -6,12 +6,22 @@ from joule.maybe import maybe
 from joule.syntax import trees as T
 from joule.syntax.visitor import Visitor
 
-__all__ = ["analyze"]
+__all__ = ["analyze", "analyze_source"]
 
 
 def analyze(doc: T.Document) -> T.Document:
     Analyzer(doc).analyze()
     return doc
+
+
+def analyze_source(uri: str, source: str) -> T.Document | None:
+    try:
+        doc = T.Document.from_cst(T.parse(source).root_node)
+    except T.MalformedError:
+        return None
+    else:
+        doc.uri = uri
+        return analyze(doc)
 
 
 class Analyzer(Visitor):
