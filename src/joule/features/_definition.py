@@ -26,14 +26,14 @@ class DefinitionProvider:
 
     def find_definition(self, node: T.Tree) -> Iterable[L.Location]:
         match node:
-            case T.Id.FieldRef():
+            case T.FieldRef():
                 return self.find_field_definition(node)
-            case T.Id.VarRef():
+            case T.VarRef():
                 return self.find_var_definition(node)
             case _:
                 return ()
 
-    def find_var_definition(self, node: T.Id.VarRef) -> Iterable[L.Location]:
+    def find_var_definition(self, node: T.VarRef) -> Iterable[L.Location]:
         return (
             var.span.to_location(uri)
             for var in maybe(node.var)
@@ -41,7 +41,7 @@ class DefinitionProvider:
             for uri in maybe(document.uri)
         )
 
-    def find_field_definition(self, node: T.Id.FieldRef) -> Iterable[L.Location]:
+    def find_field_definition(self, node: T.FieldRef) -> Iterable[L.Location]:
         return (
             binding.id.span.to_location(uri)
             for parent in maybe(node.parent)
@@ -67,7 +67,7 @@ class DefinitionProvider:
                     for scope in self.find_field_scopes(binding.target)
                 )
 
-            case T.Id.FieldRef():
+            case T.FieldRef():
                 return (
                     scope
                     for parent in maybe(node.parent)
@@ -77,7 +77,7 @@ class DefinitionProvider:
                     for scope in self.find_field_scopes(binding.target)
                 )
 
-            case T.Id.VarRef():
+            case T.VarRef():
                 return (
                     scope
                     for var in maybe(node.var)

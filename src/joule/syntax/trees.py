@@ -32,10 +32,11 @@ __all__ = [
     "Field",
     "FieldAccess",
     "FieldBinding",
+    "FieldId",
+    "FieldRef",
     "FieldScope",
     "Fn",
     "ForSpec",
-    "Id",
     "If",
     "IfSpec",
     "Import",
@@ -50,6 +51,7 @@ __all__ = [
     "ObjComp",
     "Object",
     "Param",
+    "ParamRef",
     "Paren",
     "Point",
     "PrettyTree",
@@ -65,6 +67,8 @@ __all__ = [
     "UnaryOp",
     "Unknown",
     "VarBinding",
+    "VarId",
+    "VarRef",
     "VarScope",
     "Visibility",
     "language",
@@ -583,99 +587,102 @@ class Str(Expr):
     Tree.register(from_cst, "quoted_string", "text_block")
 
 
-class Id:
-    @D.dataclass(slots=True)
-    class Var(Tree):
-        name: str
+@D.dataclass(slots=True)
+class VarId(Tree):
+    name: str
 
-        binding: VarBinding | None = D.field(
-            default=None,
-            init=False,
-            repr=False,
-            compare=False,
-        )
+    binding: VarBinding | None = D.field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
-        references: list[Id.VarRef] | None = D.field(
-            default=None,
-            init=False,
-            repr=False,
-            compare=False,
-        )
+    references: list[VarRef] | None = D.field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
-        @staticmethod
-        def from_cst(node: ts.Node) -> Id.Var:
-            expect_node_type(node, "var_id")
-            return Id.Var(span_of(node), name=text_of(node))
+    @staticmethod
+    def from_cst(node: ts.Node) -> VarId:
+        expect_node_type(node, "var_id")
+        return VarId(span_of(node), name=text_of(node))
 
-        def add_ref(self, ref: Id.VarRef):
-            if self.references is None:
-                self.references = [ref]
-            else:
-                self.references.append(ref)
+    def add_ref(self, ref: VarRef):
+        if self.references is None:
+            self.references = [ref]
+        else:
+            self.references.append(ref)
 
-        Tree.register(from_cst, "var_id")
+    Tree.register(from_cst, "var_id")
 
-    @D.dataclass(slots=True)
-    class VarRef(Expr):
-        name: str
 
-        var: Id.Var | None = D.field(
-            default=None,
-            init=False,
-            repr=False,
-            compare=False,
-        )
+@D.dataclass(slots=True)
+class VarRef(Expr):
+    name: str
 
-        @staticmethod
-        def from_cst(node: ts.Node) -> Id.VarRef:
-            expect_node_type(node, "var_ref_id")
-            return Id.VarRef(span_of(node), name=text_of(node))
+    var: VarId | None = D.field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
-        Tree.register(from_cst, "var_ref_id")
+    @staticmethod
+    def from_cst(node: ts.Node) -> VarRef:
+        expect_node_type(node, "var_ref_id")
+        return VarRef(span_of(node), name=text_of(node))
 
-    @D.dataclass(slots=True)
-    class Field(Tree):
-        name: str
+    Tree.register(from_cst, "var_ref_id")
 
-        binding: FieldBinding | None = D.field(
-            default=None,
-            init=False,
-            repr=False,
-            compare=False,
-        )
 
-        @staticmethod
-        def from_cst(node: ts.Node) -> Id.Field:
-            expect_node_type(node, "field_id")
-            return Id.Field(span_of(node), name=text_of(node))
+@D.dataclass(slots=True)
+class FieldId(Tree):
+    name: str
 
-        @staticmethod
-        def from_string(string: Str) -> Id.Field:
-            return Id.Field(string.span, name=string.value)
+    binding: FieldBinding | None = D.field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
-        Tree.register(from_cst, "field_id")
+    @staticmethod
+    def from_cst(node: ts.Node) -> FieldId:
+        expect_node_type(node, "field_id")
+        return FieldId(span_of(node), name=text_of(node))
 
-    @D.dataclass(slots=True)
-    class FieldRef(Tree):
-        name: str
+    @staticmethod
+    def from_string(string: Str) -> FieldId:
+        return FieldId(string.span, name=string.value)
 
-        @staticmethod
-        def from_cst(node: ts.Node) -> Id.FieldRef:
-            expect_node_type(node, "field_ref_id")
-            return Id.FieldRef(span_of(node), name=text_of(node))
+    Tree.register(from_cst, "field_id")
 
-        Tree.register(from_cst, "field_ref_id")
 
-    @D.dataclass(slots=True)
-    class ParamRef(Tree):
-        name: str
+@D.dataclass(slots=True)
+class FieldRef(Tree):
+    name: str
 
-        @staticmethod
-        def from_cst(node: ts.Node) -> Id.ParamRef:
-            expect_node_type(node, "param_ref_id")
-            return Id.ParamRef(span_of(node), name=text_of(node))
+    @staticmethod
+    def from_cst(node: ts.Node) -> FieldRef:
+        expect_node_type(node, "field_ref_id")
+        return FieldRef(span_of(node), name=text_of(node))
 
-        Tree.register(from_cst, "param_ref_id")
+    Tree.register(from_cst, "field_ref_id")
+
+
+@D.dataclass(slots=True)
+class ParamRef(Tree):
+    name: str
+
+    @staticmethod
+    def from_cst(node: ts.Node) -> ParamRef:
+        expect_node_type(node, "param_ref_id")
+        return ParamRef(span_of(node), name=text_of(node))
+
+    Tree.register(from_cst, "param_ref_id")
 
 
 @D.dataclass(slots=True)
@@ -883,7 +890,7 @@ class AssertedExpr(Expr):
 
 @D.dataclass(slots=True)
 class Param(Tree):
-    id: Id.Var
+    id: VarId
     default: Expr | None = None
 
     @property
@@ -901,7 +908,7 @@ class Param(Tree):
 
         return Param(
             span_of(node),
-            id=Id.Var.from_cst(var),
+            id=VarId.from_cst(var),
             default=optional(Expr.from_cst(e) for e in maybe_default),
         )
 
@@ -942,7 +949,7 @@ class Fn(Expr):
 
 @D.dataclass(slots=True)
 class Bind(Tree):
-    id: Id.Var
+    id: VarId
     value: Expr
 
     @property
@@ -965,7 +972,7 @@ class Bind(Tree):
         fn_name, params, body, *_ = skip_comments(node.named_children)
         return Bind(
             span_of(node),
-            id=Id.Var.from_cst(fn_name),
+            id=VarId.from_cst(fn_name),
             value=Fn(
                 span_of(params).merge(span_of(body)),
                 params=[
@@ -980,7 +987,7 @@ class Bind(Tree):
         var, value, *_ = skip_comments(node.named_children)
         return Bind(
             span_of(node),
-            id=Id.Var.from_cst(var),
+            id=VarId.from_cst(var),
             value=Expr.from_cst(value),
         )
 
@@ -1048,7 +1055,7 @@ class If(Expr):
 @D.dataclass(slots=True)
 class Arg(Tree):
     value: Expr
-    id: Id.ParamRef | None = None
+    id: ParamRef | None = None
 
     @property
     @override
@@ -1073,7 +1080,7 @@ class Arg(Tree):
                 return Arg(
                     span_of(node),
                     value=Expr.from_cst(value),
-                    id=Id.ParamRef.from_cst(name),
+                    id=ParamRef.from_cst(name),
                 )
 
     Tree.register(from_cst, "argument")
@@ -1106,7 +1113,7 @@ class Call(Expr):
 @D.dataclass(slots=True)
 class FieldAccess(Expr):
     target: Expr
-    field: Id.FieldRef
+    field: FieldRef
 
     @property
     @override
@@ -1121,7 +1128,7 @@ class FieldAccess(Expr):
         return FieldAccess(
             span_of(node),
             target=Expr.from_cst(obj),
-            field=Id.FieldRef.from_cst(field),
+            field=FieldRef.from_cst(field),
         )
 
     Tree.register(from_cst, "field_access")
@@ -1189,7 +1196,7 @@ class Index(Expr):
 
 @D.dataclass(slots=True)
 class ForSpec(Tree):
-    id: Id.Var
+    id: VarId
     source: Expr
 
     @property
@@ -1204,7 +1211,7 @@ class ForSpec(Tree):
         id, source, *_ = skip_comments(node.named_children)
         return ForSpec(
             span_of(node),
-            id=Id.Var.from_cst(id),
+            id=VarId.from_cst(id),
             source=Expr.from_cst(source),
         )
 
@@ -1272,7 +1279,7 @@ class Visibility(StrEnum):
 
 @D.dataclass(slots=True)
 class StaticKey(Tree):
-    id: Id.Field
+    id: FieldId
 
     @property
     @override
@@ -1287,9 +1294,9 @@ class StaticKey(Tree):
         key, *_ = skip_comments(node.named_children)
 
         return (
-            StaticKey(span, Id.Field.from_cst(key))
+            StaticKey(span, FieldId.from_cst(key))
             if key.type == "field_id"
-            else StaticKey(span, Id.Field.from_string(Str.from_cst(key)))
+            else StaticKey(span, FieldId.from_string(Str.from_cst(key)))
         )
 
     Tree.register(from_cst, "static_key")
@@ -1548,7 +1555,7 @@ class PrettyTree(Pretty):
 @D.dataclass(slots=True)
 class VarBinding:
     scope: VarScope
-    id: Id.Var
+    id: VarId
     target: Tree
 
 
@@ -1558,7 +1565,7 @@ class VarScope:
     parent: VarScope | None = None
     bindings: list[VarBinding] | None = None
 
-    def bind(self, var: Id.Var, to: Tree):
+    def bind(self, var: VarId, to: Tree):
         var.binding = VarBinding(self, var, to)
         if self.bindings is None:
             self.bindings = [var.binding]
@@ -1588,7 +1595,7 @@ class VarScope:
 @D.dataclass(slots=True)
 class FieldBinding:
     scope: FieldScope
-    id: Id.Field
+    id: FieldId
     target: Expr
 
 

@@ -87,20 +87,20 @@ class SpanDSL(T.Span):
     def string(self, value: str) -> T.Str:
         return T.Str(self, value)
 
-    def var(self, name: str) -> T.Id.Var:
-        return T.Id.Var(self, name)
+    def var(self, name: str) -> T.VarId:
+        return T.VarId(self, name)
 
-    def var_ref(self, name: str) -> T.Id.VarRef:
-        return T.Id.VarRef(self, name)
+    def var_ref(self, name: str) -> T.VarRef:
+        return T.VarRef(self, name)
 
-    def field_ref(self, name: str) -> T.Id.FieldRef:
-        return T.Id.FieldRef(self, name)
+    def field_ref(self, name: str) -> T.FieldRef:
+        return T.FieldRef(self, name)
 
-    def param_ref(self, name: str) -> T.Id.ParamRef:
-        return T.Id.ParamRef(self, name)
+    def param_ref(self, name: str) -> T.ParamRef:
+        return T.ParamRef(self, name)
 
     def static_key(self, name: str) -> T.StaticKey:
-        return T.StaticKey(self, T.Id.Field(self, name))
+        return T.StaticKey(self, T.FieldId(self, name))
 
     def computed_key(self, expr: T.Expr) -> T.ComputedKey:
         return T.ComputedKey(self, expr)
@@ -109,12 +109,12 @@ class SpanDSL(T.Span):
         return Array(self, list(values))
 
 
-def arg(value: T.Expr, name: T.Id.ParamRef | None = None) -> T.Arg:
+def arg(value: T.Expr, name: T.ParamRef | None = None) -> T.Arg:
     span = value.span if name is None else name.span.merge(value.span)
     return T.Arg(span, value, name)
 
 
-def bind(var: T.Id.Var, value: T.Expr) -> T.Bind:
+def bind(var: T.VarId, value: T.Expr) -> T.Bind:
     return T.Bind(var.span.merge(value.span), var, value)
 
 
@@ -133,7 +133,7 @@ def field(
     )
 
 
-def param(var: T.Id.Var, default: T.Expr | None = None) -> T.Param:
+def param(var: T.VarId, default: T.Expr | None = None) -> T.Param:
     span = var.span if default is None else var.span.merge(default.span)
     return T.Param(span, var, default)
 
@@ -206,17 +206,17 @@ class FakeDocument(Provisionable):
     def num_at(self, *marks: int) -> T.Num:
         return self.node_at(*marks).to(T.Num)
 
-    def field_id_at(self, *marks: int) -> T.Id.Field:
-        return self.node_at(*marks).to(T.Id.Field)
+    def field_id_at(self, *marks: int) -> T.FieldId:
+        return self.node_at(*marks).to(T.FieldId)
 
-    def field_ref_at(self, *marks: int) -> T.Id.FieldRef:
-        return self.node_at(*marks).to(T.Id.FieldRef)
+    def field_ref_at(self, *marks: int) -> T.FieldRef:
+        return self.node_at(*marks).to(T.FieldRef)
 
-    def var_id_at(self, *marks: int) -> T.Id.Var:
-        return self.node_at(*marks).to(T.Id.Var)
+    def var_id_at(self, *marks: int) -> T.VarId:
+        return self.node_at(*marks).to(T.VarId)
 
-    def var_ref_at(self, *marks: int) -> T.Id.VarRef:
-        return self.node_at(*marks).to(T.Id.VarRef)
+    def var_ref_at(self, *marks: int) -> T.VarRef:
+        return self.node_at(*marks).to(T.VarRef)
 
     def highlight(self, spans: tuple[T.Span, str] | list[tuple[T.Span, str]]) -> Text:
         """Renders the Jsonnet document with given text ranges highlighted.

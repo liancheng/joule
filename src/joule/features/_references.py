@@ -23,12 +23,12 @@ class ReferencesProvider:
 
     def find_references(self, node: T.Tree) -> Iterable[L.Location]:
         match node:
-            case T.Id.Var():
+            case T.VarId():
                 return self.find_var_references(node)
             case _:
                 return ()
 
-    def find_var_references(self, node: T.Id.Var) -> Iterable[L.Location]:
+    def find_var_references(self, node: T.VarId) -> Iterable[L.Location]:
         return (
             ref.span.to_location(self.uri)
             for refs in maybe(node.references)

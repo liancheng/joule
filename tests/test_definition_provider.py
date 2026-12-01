@@ -13,7 +13,7 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         self,
         graph: ImportGraph,
         doc: FakeDocument,
-        var: T.Id.Var,
+        var: T.VarId,
         *points: T.Point,
     ):
         __tracebackhide__ = True
@@ -29,12 +29,12 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         self,
         graph: ImportGraph,
         doc: FakeDocument,
-        fields: T.Id.Field | list[T.Id.Field],
+        fields: T.FieldId | list[T.FieldId],
         *points: T.Point,
     ):
         __tracebackhide__ = True
 
-        fields = [fields] if isinstance(fields, T.Id.Field) else fields
+        fields = [fields] if isinstance(fields, T.FieldId) else fields
         provider = DefinitionProvider(self.store, graph)
 
         for point in points:
