@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import urlparse
 
 import lsprotocol.types as L
 from pygls.lsp.server import LanguageServer
@@ -24,14 +25,17 @@ class JouleLanguageServer(LanguageServer):
         self.services = {}
 
     def find_service(self, uri: str) -> FolderService | None:
-        matches = {
-            root: service
-            for service in self.services.values()
-            for root in {service.root, service.opened_root}
-            if Path.from_uri(uri).is_relative_to(root)
-        }
+        if urlparse(uri).scheme != "file":
+            return None
+        else:
+            matches = {
+                root: service
+                for service in self.services.values()
+                for root in {service.root, service.opened_root}
+                if Path.from_uri(uri).is_relative_to(root)
+            }
 
-        return matches.get(max(matches, default=None))
+            return matches.get(max(matches, default=None))
 
 
 server = JouleLanguageServer("joule", "v0.0.1")
