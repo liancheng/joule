@@ -10,7 +10,7 @@ from tests.dsl import FakeDocument
 
 
 def symbols_in(doc: FakeDocument) -> Sequence[L.DocumentSymbol]:
-    return DocumentSymbolProvider(doc.document).serve()
+    return DocumentSymbolProvider().serve(doc.document)
 
 
 class TestDocumentSymbolProvider(FakeDocumentTestCase):

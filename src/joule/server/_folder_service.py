@@ -6,15 +6,15 @@ from lsprotocol import types as L
 
 from joule.analysis.imports import ImportGraph
 from joule.config import Config
-from joule.workspace import FolderIndex
 
 from ._progress import FolderProgress, ProgressSender
 
 
 class FolderService:
-    folder: L.WorkspaceFolder
-    config: Config
-    index: FolderIndex | None
+    graph: ImportGraph | None
+
+    _config: Config
+    _folder: L.WorkspaceFolder
 
     # Sends the progress of the load. `None` if the client does not show progress.
     _sender: ProgressSender | None
@@ -28,9 +28,9 @@ class FolderService:
         config: Config,
         sender: ProgressSender | None = None,
     ):
-        self.folder = folder
-        self.config = config
-        self.index = None
+        self.graph = None
+        self._folder = folder
+        self._config = config
         self._sender = sender
         self._pending_events = []
 
@@ -40,7 +40,7 @@ class FolderService:
 
         Symlinks are not resolved, so that Joule works with symlinked workspace folders.
         """
-        return Path.from_uri(self.folder.uri).absolute()
+        return Path.from_uri(self._folder.uri).absolute()
 
     @cached_property
     def root(self) -> Path:
@@ -55,14 +55,14 @@ class FolderService:
             graph = await A.to_thread(
                 build,
                 self.root,
-                self.config.sources,
+                self._config.sources,
                 observer=progress,
             )
         finally:
             if progress is not None:
                 await progress.finish()
 
-        self.index = FolderIndex(graph)
+        self.graph = graph
 
         # The build can already see some of these changes. The events are idempotent,
         # so it is safe to apply them again.
@@ -75,12 +75,12 @@ class FolderService:
         if self._sender is None:
             return None
 
-        progress = FolderProgress(A.get_running_loop(), self._sender, self.folder)
+        progress = FolderProgress(A.get_running_loop(), self._sender, self._folder)
         await progress.start()
         return progress
 
     def on_file_event(self, event: L.FileEvent):
-        match self.index:
+        match self.graph:
             case None:
                 self._pending_events.append(event)
             case index:
@@ -104,4 +104,4 @@ class FolderService:
 
     @property
     def ready(self) -> bool:
-        return self.index is not None
+        return self.graph is not None

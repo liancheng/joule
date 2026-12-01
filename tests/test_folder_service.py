@@ -38,10 +38,10 @@ class TestFolderService(FakeWorkspaceTestCase):
         self.assertFalse(service.ready)
         A.run(service.start())
 
-        index = self.assertIsDefined(service.index)
-        self.assertImports(index, importer=f3, importees=[f1])
-        self.assertImports(index, importer=f1, importees=[])
-        self.assertImportGraphInSync(index.import_graph)
+        graph = self.assertIsDefined(service.graph)
+        self.assertImports(graph, importer=f3, importees=[f1])
+        self.assertImports(graph, importer=f1, importees=[])
+        self.assertImportGraphInSync(graph)
 
     def test_symlinked_root_event_through_symlink(self):
         self.provision(
@@ -56,11 +56,11 @@ class TestFolderService(FakeWorkspaceTestCase):
         self.provision(self.file("real/f1.jsonnet", 'import "f2.libsonnet"'))
         self.send(service, L.FileChangeType.Changed, "link/f1.jsonnet")
 
-        index = self.assertIsDefined(service.index)
-        self.assertImports(index, importer=f1, importees=[f2])
+        graph = self.assertIsDefined(service.graph)
+        self.assertImports(graph, importer=f1, importees=[f2])
 
         with self.workspace_root("real"):
-            self.assertImportGraphInSync(index.import_graph)
+            self.assertImportGraphInSync(graph)
 
     def test_symlinked_root_event_through_real_path(self):
         self.provision(
@@ -75,11 +75,11 @@ class TestFolderService(FakeWorkspaceTestCase):
         self.provision(self.file("real/f1.jsonnet", 'import "f2.libsonnet"'))
         self.send(service, L.FileChangeType.Changed, "real/f1.jsonnet")
 
-        index = self.assertIsDefined(service.index)
-        self.assertImports(index, importer=f1, importees=[f2])
+        graph = self.assertIsDefined(service.graph)
+        self.assertImports(graph, importer=f1, importees=[f2])
 
         with self.workspace_root("real"):
-            self.assertImportGraphInSync(index.import_graph)
+            self.assertImportGraphInSync(graph)
 
 
 class FakeProgressSender:
@@ -115,6 +115,7 @@ def fail_after_discovery(
     *,
     observer: BuildObserver,
 ) -> ImportGraph:
+    del root, config
     observer.on_discovery_done(1)
     raise RuntimeError("The build failed.")
 
@@ -125,6 +126,7 @@ def fail_before_discovery_done(
     *,
     observer: BuildObserver,
 ) -> ImportGraph:
+    del root, config, observer
     raise RuntimeError("The build failed.")
 
 

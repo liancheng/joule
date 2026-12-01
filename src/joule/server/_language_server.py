@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 import lsprotocol.types as L
 from pygls.lsp.server import LanguageServer
 
+from joule.analysis.scopes import analyze_source
 from joule.config import Config
 from joule.features import (
     DefinitionProvider,
@@ -12,6 +13,7 @@ from joule.features import (
     ReferencesProvider,
 )
 from joule.maybe import maybe
+from joule.server import WorkspaceDocumentStore
 from joule.workspace import analyze_document
 
 from ._folder_service import FolderService
@@ -118,8 +120,8 @@ async def document_symbol(ls: JouleLanguageServer, params: L.DocumentSymbolParam
     doc = ls.workspace.get_text_document(uri)
     return [
         symbol
-        for doc in maybe(analyze_document(doc.uri, doc.source))
-        for symbol in DocumentSymbolProvider(doc).serve()
+        for doc in maybe(analyze_source(doc.uri, doc.source))
+        for symbol in DocumentSymbolProvider().serve(doc)
     ]
 
 
@@ -127,11 +129,15 @@ async def document_symbol(ls: JouleLanguageServer, params: L.DocumentSymbolParam
 async def definition(ls: JouleLanguageServer, params: L.DefinitionParams):
     uri = params.text_document.uri
     doc = ls.workspace.get_text_document(uri)
+    store = WorkspaceDocumentStore(ls.workspace)
+
     return [
         location
         for doc in maybe(analyze_document(doc.uri, doc.source))
         for service in maybe(ls.find_service(uri))
-        for location in DefinitionProvider(service.index).serve(doc, params.position)
+        for index in maybe(service.graph)
+        if (provider := DefinitionProvider(store, index.import_graph)) is not None
+        for location in provider.serve(doc, params.position)
     ]
 
 

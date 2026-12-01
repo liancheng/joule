@@ -1,12 +1,12 @@
 from pathlib import Path
 
+from joule.analysis.imports import ImportGraph
 from joule.analysis.sources import discover_sources
-from joule.workspace import FolderIndex
 from tests import FakeWorkspaceTestCase
 
 
 class TestSourceDiscovery(FakeWorkspaceTestCase):
-    def assertSourcesDiscovered(self, index: FolderIndex, *expected: str):
+    def assertSourcesDiscovered(self, graph: ImportGraph, *expected: str):
         __tracebackhide__ = True
 
         files = [
@@ -16,9 +16,7 @@ class TestSourceDiscovery(FakeWorkspaceTestCase):
         ]
 
         obtained = {
-            path.relative_to(self.root)
-            for path in files
-            if index.import_graph.is_source(path)
+            path.relative_to(self.root) for path in files if graph.is_source(path)
         }
 
         discovered = {
@@ -30,34 +28,34 @@ class TestSourceDiscovery(FakeWorkspaceTestCase):
         self.assertSetEqual(obtained, discovered)
 
     def test_case_insensitive(self):
-        index = self.workspace(
+        graph = self.index_workspace(
             self.file("F1.Jsonnet"),
             self.file("f2.JSONNET"),
             self.file("F3.jsonnet"),
         )
 
         self.assertSourcesDiscovered(
-            index,
+            graph,
             "F1.Jsonnet",
             "f2.JSONNET",
             "F3.jsonnet",
         )
 
     def test_extension_with_dot(self):
-        index = self.workspace(self.file("f.jsonnet.TEMPLATE"))
-        self.assertSourcesDiscovered(index, "f.jsonnet.TEMPLATE")
+        graph = self.index_workspace(self.file("f.jsonnet.TEMPLATE"))
+        self.assertSourcesDiscovered(graph, "f.jsonnet.TEMPLATE")
 
     def test_data_files(self):
-        index = self.workspace(
+        graph = self.index_workspace(
             self.file("f1.jsonnet"),
             self.file("f2.json"),
         )
 
-        self.assertSourcesDiscovered(index, "f1.jsonnet")
+        self.assertSourcesDiscovered(graph, "f1.jsonnet")
 
     def test_nested_excluded_folders(self):
         with self.exclude("excluded/"):
-            index = self.workspace(
+            graph = self.index_workspace(
                 self.file("f.jsonnet"),
                 self.file("excluded/f.jsonnet"),
                 self.file("d/f.jsonnet"),
@@ -65,22 +63,22 @@ class TestSourceDiscovery(FakeWorkspaceTestCase):
             )
 
             self.assertSourcesDiscovered(
-                index,
+                graph,
                 "f.jsonnet",
                 "d/f.jsonnet",
             )
 
     def test_hidden_files(self):
-        index = self.workspace(
+        graph = self.index_workspace(
             self.file("f.jsonnet"),
             self.file(".f.jsonnet"),
             self.file(".hidden"),
         )
 
-        self.assertSourcesDiscovered(index, "f.jsonnet")
+        self.assertSourcesDiscovered(graph, "f.jsonnet")
 
     def test_nested_hidden_folders(self):
-        index = self.workspace(
+        graph = self.index_workspace(
             self.file("f.jsonnet"),
             self.file(".hidden/f.jsonnet"),
             self.file("d/f.jsonnet"),
@@ -88,23 +86,23 @@ class TestSourceDiscovery(FakeWorkspaceTestCase):
         )
 
         self.assertSourcesDiscovered(
-            index,
+            graph,
             "f.jsonnet",
             "d/f.jsonnet",
         )
 
     def test_no_symlinked_files(self):
-        index = self.workspace(
+        graph = self.index_workspace(
             self.file("d/f.jsonnet"),
             self.symlink("link.jsonnet", "d/f.jsonnet"),
         )
 
-        self.assertSourcesDiscovered(index, "d/f.jsonnet")
+        self.assertSourcesDiscovered(graph, "d/f.jsonnet")
 
     def test_no_symlinked_dirs(self):
-        index = self.workspace(
+        graph = self.index_workspace(
             self.file("d1/f.jsonnet"),
             self.symlink("d2/d3", "d1"),
         )
 
-        self.assertSourcesDiscovered(index, "d1/f.jsonnet")
+        self.assertSourcesDiscovered(graph, "d1/f.jsonnet")

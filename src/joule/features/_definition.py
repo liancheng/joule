@@ -3,17 +3,19 @@ from itertools import chain
 
 import lsprotocol.types as L
 
+from joule.analysis.documents import DocumentStore
+from joule.analysis.imports import ImportGraph
 from joule.maybe import maybe
 from joule.syntax import trees as T
-from joule.workspace import FolderIndex
 
 
 class DefinitionProvider:
-    uri: str
-    index: FolderIndex
+    store: DocumentStore
+    graph: ImportGraph
 
-    def __init__(self, index: FolderIndex):
-        self.index = index
+    def __init__(self, store: DocumentStore, graph: ImportGraph):
+        self.store = store
+        self.graph = graph
 
     def serve(self, doc: T.Document, pos: L.Position) -> list[L.Location]:
         return [

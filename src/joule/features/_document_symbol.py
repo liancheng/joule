@@ -10,13 +10,10 @@ from joule.syntax.visitor import Visitor
 
 
 class DocumentSymbolProvider(Visitor):
-    doc: T.Document
     root_symbol: L.DocumentSymbol
     breadcrumb: list[L.DocumentSymbol]
 
-    def __init__(self, doc: T.Document):
-        self.doc = doc
-
+    def __init__(self):
         dummy_range = L.Range(
             L.Position(0, 0),
             L.Position(0, 0),
@@ -31,8 +28,8 @@ class DocumentSymbolProvider(Visitor):
 
         self.breadcrumb = [self.root_symbol]
 
-    def serve(self) -> Sequence[L.DocumentSymbol]:
-        self.visit(self.doc)
+    def serve(self, doc: T.Document) -> Sequence[L.DocumentSymbol]:
+        self.visit(doc)
         return self.root_symbol.children or []
 
     def add_symbol(self, symbol: L.DocumentSymbol):
