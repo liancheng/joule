@@ -14,7 +14,7 @@ class TestImportResolver(FakeWorkspaceTestCase):
         resolved: str | None,
     ):
         __tracebackhide__ = True
-        resolver = ImportResolver(self.root, self.source_config.jpaths)
+        resolver = ImportResolver(self.root, self.sources_config.jpaths)
         self.assertEqual(
             resolver.resolve(Path(importer), importee),
             optional(self.root.joinpath(path) for path in maybe(resolved)),

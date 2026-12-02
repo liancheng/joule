@@ -18,17 +18,17 @@ class ReferencesProvider:
         return [
             location
             for node in maybe(self.doc.node_at(T.Point.from_lsp(pos)))
-            for location in self.find_references(node)
+            for location in self._find_references(node)
         ]
 
-    def find_references(self, node: T.Tree) -> Iterable[L.Location]:
+    def _find_references(self, node: T.Tree) -> Iterable[L.Location]:
         match node:
             case T.VarId():
-                return self.find_var_references(node)
+                return self._find_var_references(node)
             case _:
                 return ()
 
-    def find_var_references(self, node: T.VarId) -> Iterable[L.Location]:
+    def _find_var_references(self, node: T.VarId) -> Iterable[L.Location]:
         return (
             ref.span.to_location(self.uri)
             for refs in maybe(node.references)

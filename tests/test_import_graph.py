@@ -403,7 +403,7 @@ class TestImportGraph(FakeWorkspaceTestCase):
         )
 
         observer = RecordingObserver()
-        ImportGraph.build(self.root, self.source_config, observer=observer)
+        ImportGraph.build(self.root, self.sources_config, observer=observer)
 
         self.assertEqual(
             observer.calls,

@@ -70,7 +70,7 @@ class FakeDocumentStore(DocumentStore):
 class FakeWorkspaceTestCase(TreeTestCase):
     sandbox_root: Path
     root: Path
-    source_config: SourcesConfig
+    sources_config: SourcesConfig
     store: DocumentStore
 
     @override
@@ -79,7 +79,7 @@ class FakeWorkspaceTestCase(TreeTestCase):
         self.addCleanup(tmp.cleanup)
         self.sandbox_root = Path(tmp.name).resolve()
         self.root = self.sandbox_root
-        self.source_config = SourcesConfig()
+        self.sources_config = SourcesConfig()
         self.store = FakeDocumentStore(self.sandbox_root)
         self.addTypeEqualityFunc(ImportGraph, self.assertImportGraphEqual)
 
@@ -118,7 +118,7 @@ class FakeWorkspaceTestCase(TreeTestCase):
             self.assertIn(importee.path, graph.imports_of(importer.path))
 
     def _build_import_graph(self) -> ImportGraph:
-        return ImportGraph.build(self.root, self.source_config)
+        return ImportGraph.build(self.root, self.sources_config)
 
     def delete(self, *paths: str | Path):
         for path in paths:
@@ -156,13 +156,13 @@ class FakeWorkspaceTestCase(TreeTestCase):
 
     @contextmanager
     def update_source_config(self, **kwargs):
-        before = self.source_config
-        self.source_config = self.source_config.model_copy(update=kwargs)
+        before = self.sources_config
+        self.sources_config = self.sources_config.model_copy(update=kwargs)
 
         try:
             yield
         finally:
-            self.source_config = before
+            self.sources_config = before
 
     @contextmanager
     def exclude(self, *patterns: str):

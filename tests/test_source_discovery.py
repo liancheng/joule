@@ -21,7 +21,7 @@ class TestSourceDiscovery(FakeWorkspaceTestCase):
 
         discovered = {
             path.relative_to(self.root)
-            for path in discover_sources(self.source_config, self.root)
+            for path in discover_sources(self.sources_config, self.root)
         }
 
         self.assertSetEqual(obtained, set(map(Path, expected)))
