@@ -25,6 +25,21 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
             expected = [var.span.to_location(doc.uri)]
             self.assertCountEqual(obtained, expected)
 
+    def assertImporteeDefined(
+        self,
+        graph: ImportGraph,
+        doc: FakeDocument,
+        importee: FakeDocument,
+        *points: T.Point,
+    ):
+        __tracebackhide__ = True
+        provider = DefinitionProvider(self.store, graph)
+
+        for point in points:
+            obtained = provider.serve(doc.document, point.to_position())
+            expected = [importee.document.span.to_location(importee.uri)]
+            self.assertCountEqual(obtained, expected)
+
     def assertFieldDefined(
         self,
         graph: ImportGraph,
@@ -135,3 +150,18 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         f2 = t.field_id_at(2)
 
         self.assertFieldDefined(graph, t, [f1, f2], t.at(3).end)
+
+    def test_import(self):
+        graph = self.index_workspace(
+            f1 := self.fake_document(
+                "f1.jsonnet",
+                """\
+                :   import "f2.jsonnet"
+                >   ^1     ^2
+                """,
+            ),
+            f2 := self.fake_document("f2.jsonnet", "1"),
+        )
+
+        self.assertImporteeDefined(graph, f1, f2, f1.at(1).end)
+        self.assertImporteeDefined(graph, f1, f2, f1.at(2).end)

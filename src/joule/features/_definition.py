@@ -1,5 +1,6 @@
 from collections.abc import Iterable
 from itertools import chain
+from pathlib import Path
 
 import lsprotocol.types as L
 
@@ -28,6 +29,14 @@ class DefinitionProvider:
         match node:
             case T.FieldRef():
                 return self.find_field_definition(node)
+            case T.Import() if node.kind == T.ImportKind.Default:
+                return self.find_import_definition(node)
+            case T.Importee():
+                return (
+                    location
+                    for parent in maybe(node.parent)
+                    for location in self.find_definition(parent)
+                )
             case T.VarRef():
                 return self.find_var_definition(node)
             case _:
@@ -39,6 +48,27 @@ class DefinitionProvider:
             for var in maybe(node.var)
             for document in maybe(var.document)
             for uri in maybe(document.uri)
+        )
+
+    def find_import_definition(self, node: T.Import) -> Iterable[L.Location]:
+        return (
+            importee_doc.span.to_location(importee_uri)
+            for importee_doc in maybe(self.find_importee_document(node))
+            for importee_uri in maybe(importee_doc.uri)
+        )
+
+    def find_importee_document(self, node: T.Import) -> T.Document | None:
+        return optional(
+            importee_doc
+            for importer_doc in maybe(node.document)
+            for importer_uri in maybe(importer_doc.uri)
+            for importee_path in maybe(
+                self.graph.resolver().resolve(
+                    importer=Path.from_uri(importer_uri),
+                    importee=node.importee.value,
+                )
+            )
+            for importee_doc in maybe(self.store.document(importee_path.as_uri()))
         )
 
     def find_field_definition(self, node: T.FieldRef) -> Iterable[L.Location]:
