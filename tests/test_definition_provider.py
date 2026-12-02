@@ -179,3 +179,24 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
 
         f1 = t.field_id_at(1)
         self.assertFieldDefined(graph, t, f1, t.at(2).end)
+
+    def test_imported_fields(self):
+        graph = self.index_workspace(
+            t1 := self.fake_document(
+                "f1.jsonnet",
+                """\
+                :   local f2 = import "f2.jsonnet"; f2.f
+                >                                      ^1
+                """,
+            ),
+            t2 := self.fake_document(
+                "f2.jsonnet",
+                """\
+                :   { f: 1 }
+                >     ^1
+                """,
+            ),
+        )
+
+        f = t2.field_id_at(1)
+        self.assertFieldDefined(graph, t1, f, t1.at(1).end)

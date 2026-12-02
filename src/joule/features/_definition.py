@@ -113,6 +113,13 @@ class DefinitionProvider:
                     for scope in self.find_field_scopes(expr)
                 )
 
+            case T.Import() if node.kind == T.ImportKind.Default:
+                return (
+                    scope
+                    for importee_doc in maybe(self.find_importee_document(node))
+                    for scope in self.find_field_scopes(importee_doc)
+                )
+
             case T.Object():
                 return maybe(node.field_scope)
 
