@@ -6,7 +6,7 @@ import lsprotocol.types as L
 
 from joule.analysis.documents import DocumentStore
 from joule.analysis.imports import ImportGraph
-from joule.maybe import maybe
+from joule.maybe import maybe, optional
 from joule.syntax import trees as T
 
 
@@ -100,18 +100,9 @@ class DefinitionProvider:
             case T.FieldRef():
                 return (
                     scope
-                    for parent in maybe(node.parent)
-                    if (field_access := parent.to(T.FieldAccess)) is not None
+                    for field_access in maybe(node.ancestor(T.FieldAccess))
                     for parent_scope in self.find_field_scopes(field_access.target)
                     for binding in maybe(parent_scope.get(node.name))
-                    for scope in self.find_field_scopes(binding.target)
-                )
-
-            case T.VarRef():
-                return (
-                    scope
-                    for var in maybe(node.var)
-                    for binding in maybe(var.binding)
                     for scope in self.find_field_scopes(binding.target)
                 )
 
@@ -124,6 +115,21 @@ class DefinitionProvider:
 
             case T.Object():
                 return maybe(node.field_scope)
+
+            case T.Self():
+                return (
+                    scope
+                    for obj in maybe(node.ancestor(T.Object))
+                    for scope in maybe(obj.field_scope)
+                )
+
+            case T.VarRef():
+                return (
+                    scope
+                    for var in maybe(node.var)
+                    for binding in maybe(var.binding)
+                    for scope in self.find_field_scopes(binding.target)
+                )
 
             case _:
                 return ()

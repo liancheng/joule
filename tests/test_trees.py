@@ -977,6 +977,16 @@ class TestTrees(FakeDocumentTestCase):
             ),
         )
 
+    def test_ancestor(self):
+        t = self.fake_document(
+            """\
+            :   { f1: 1, f2: self.f1 }
+            >                ^^^^1
+            """
+        )
+
+        self.assertEqual(t.node_at(1).ancestor(T.Object), t.body)
+
     def test_all_exports_every_tree(self):
         def subclasses(cls: type) -> list[type]:
             return [cls, *(c for sub in cls.__subclasses__() for c in subclasses(sub))]

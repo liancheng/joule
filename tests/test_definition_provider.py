@@ -153,15 +153,29 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
 
     def test_import(self):
         graph = self.index_workspace(
-            f1 := self.fake_document(
+            t1 := self.fake_document(
                 "f1.jsonnet",
                 """\
                 :   import "f2.jsonnet"
                 >   ^1     ^2
                 """,
             ),
-            f2 := self.fake_document("f2.jsonnet", "1"),
+            t2 := self.fake_document("f2.jsonnet", "1"),
         )
 
-        self.assertImporteeDefined(graph, f1, f2, f1.at(1).end)
-        self.assertImporteeDefined(graph, f1, f2, f1.at(2).end)
+        self.assertImporteeDefined(graph, t1, t2, t1.at(1).end)
+        self.assertImporteeDefined(graph, t1, t2, t1.at(2).end)
+
+    def test_self(self):
+        graph = self.index_workspace(
+            t := self.fake_document(
+                "f.jsonnet",
+                """\
+                :   { f1: 1, f2: self.f1 }
+                >     ^^1             ^2
+                """,
+            )
+        )
+
+        f1 = t.field_id_at(1)
+        self.assertFieldDefined(graph, t, f1, t.at(2).end)

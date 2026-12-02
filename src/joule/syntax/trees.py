@@ -304,6 +304,10 @@ class Tree:
     def pretty(self) -> str:
         return str(PrettyTree(self))
 
+    @property
+    def children(self) -> Iterable[Tree]:
+        return []
+
     def to(self, expect_type: type[TreeType]) -> TreeType:
         if not isinstance(self, expect_type):
             raise TypeError(
@@ -311,10 +315,6 @@ class Tree:
             )
         else:
             return self
-
-    @property
-    def children(self) -> Iterable[Tree]:
-        return []
 
     def node_at(self, target: Point | Span) -> Tree | None:
         candidate = optional(
@@ -331,6 +331,22 @@ class Tree:
                 return None
             case node:
                 return node
+
+    def ancestor(
+        self,
+        ancestor_type: type[TreeType],
+        *,
+        max_levels: int | None = None,
+    ) -> TreeType | None:
+        node, level = self.parent, 1
+
+        while node is not None and (max_levels is None or level <= max_levels):
+            if isinstance(node, ancestor_type):
+                return node
+            else:
+                node, level = node.parent, level + 1
+
+        return None
 
 
 @D.dataclass(slots=True)
