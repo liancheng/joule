@@ -15,7 +15,7 @@ class TestFolderService(FakeWorkspaceTestCase):
     def folder_service(self, folder: str | Path) -> FolderService:
         uri = self.root.joinpath(folder).as_uri()
         workspace_folder = L.WorkspaceFolder(uri, "workspace")
-        return FolderService(workspace_folder, Config(sources=self.source_config))
+        return FolderService(workspace_folder, Config(sources=self.sources_config))
 
     def send(self, service: FolderService, type: L.FileChangeType, path: str):
         service.on_file_event(L.FileEvent(self.root.joinpath(path).as_uri(), type))
@@ -133,7 +133,7 @@ def fail_before_discovery_done(
 class TestFolderServiceProgress(FakeWorkspaceTestCase):
     def progress_service(self, sender: FakeProgressSender) -> FolderService:
         folder = L.WorkspaceFolder(self.root.as_uri(), "workspace")
-        return FolderService(folder, Config(sources=self.source_config), sender)
+        return FolderService(folder, Config(sources=self.sources_config), sender)
 
     def tokens(self) -> tuple[str, str]:
         uri = self.root.as_uri()

@@ -32,14 +32,14 @@ class DocumentSymbolProvider(Visitor):
         self.visit(doc)
         return self.root_symbol.children or []
 
-    def add_symbol(self, symbol: L.DocumentSymbol):
+    def _add_symbol(self, symbol: L.DocumentSymbol):
         parent = self.breadcrumb[-1]
         children = [child for children in maybe(parent.children) for child in children]
         children.append(symbol)
         parent.children = children
 
     @contextmanager
-    def activate(self, symbol: L.DocumentSymbol):
+    def _activate(self, symbol: L.DocumentSymbol):
         self.breadcrumb.append(symbol)
         try:
             yield symbol
@@ -61,9 +61,9 @@ class DocumentSymbolProvider(Visitor):
             selection_range=t.id.span.to_range(),
         )
 
-        self.add_symbol(symbol)
+        self._add_symbol(symbol)
 
-        with self.activate(symbol):
+        with self._activate(symbol):
             self.visit(t.value)
 
     @override
@@ -75,10 +75,10 @@ class DocumentSymbolProvider(Visitor):
             selection_range=t.id.span.to_range(),
         )
 
-        self.add_symbol(symbol)
+        self._add_symbol(symbol)
 
         if t.default is not None:
-            with self.activate(symbol):
+            with self._activate(symbol):
                 self.visit(t.default)
 
     @override
@@ -93,8 +93,8 @@ class DocumentSymbolProvider(Visitor):
                         selection_range=k.span.to_range(),
                     )
 
-                    self.add_symbol(symbol)
-                    with self.activate(symbol):
+                    self._add_symbol(symbol)
+                    with self._activate(symbol):
                         self.visit_field_value(f)
 
                 case T.ComputedKey() as k:
@@ -116,7 +116,7 @@ class DocumentSymbolProvider(Visitor):
                 selection_range=t.id.span.to_range(),
             )
 
-            self.add_symbol(symbol)
+            self._add_symbol(symbol)
             next()
 
         super().visit_for_spec(t, new_next)
