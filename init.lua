@@ -13,10 +13,11 @@ vim.lsp.config["joule"] = {
     },
   },
   settings = {
-    library_paths = { "**/vendor", "**/jsonnet" },
-    exclude = { "**/.*" },
-    include = { "**/*" },
-    suffixes = { "jsonnet", "libsonnet" },
+    sources = {
+      exclude = { ".*", ".*/" },
+      extensions = { "jsonnet", "libsonnet", "jsonnet.TEMPLATE" },
+      jpaths = { ".", "vendor/", "test/vendor/" },
+    },
   },
 }
 
