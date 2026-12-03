@@ -148,7 +148,7 @@ async def references(ls: JouleLanguageServer, params: L.ReferenceParams):
     return [
         location
         for doc in maybe(analyze_document(doc.uri, doc.source))
-        for location in ReferencesProvider(uri, doc).serve(params.position)
+        for location in ReferencesProvider().serve(doc, params.position)
     ]
 
 
