@@ -329,7 +329,7 @@ class Tree:
         *,
         max_levels: int | None = None,
     ) -> TreeType | None:
-        node, level = self.parent, 1
+        node, level = self, 1
 
         while node is not None and (max_levels is None or level <= max_levels):
             if isinstance(node, ancestor_type):
