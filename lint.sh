@@ -1,4 +1,4 @@
 #!/bin/sh
 
-uv tool run ruff check --fix src/ tests/
-uv tool run ruff format
+uv tool run --offline ruff check --fix src/ tests/
+uv tool run --offline ruff format
