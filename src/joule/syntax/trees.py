@@ -339,6 +339,14 @@ class Tree:
 
         return None
 
+    @property
+    def location(self) -> L.Location | None:
+        return optional(
+            self.span.to_location(uri)
+            for doc in maybe(self.ancestor(Document))
+            for uri in maybe(doc.uri)
+        )
+
 
 @D.dataclass(slots=True)
 class Expr(Tree):

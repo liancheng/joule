@@ -43,12 +43,7 @@ class DefinitionProvider:
                 return ()
 
     def _find_var_definition(self, node: T.VarRef) -> Iterable[L.Location]:
-        return (
-            var.span.to_location(uri)
-            for var in maybe(node.var)
-            for document in maybe(var.ancestor(T.Document))
-            for uri in maybe(document.uri)
-        )
+        return (location for var in maybe(node.var) for location in maybe(var.location))
 
     def _find_import_definition(self, node: T.Import) -> Iterable[L.Location]:
         return (
@@ -73,12 +68,11 @@ class DefinitionProvider:
 
     def _find_field_definition(self, node: T.FieldRef) -> Iterable[L.Location]:
         return (
-            binding.id.span.to_location(uri)
+            location
             for parent in maybe(node.parent)
             for scope in self._find_field_scopes(parent.to(T.FieldAccess).target)
             for binding in maybe(scope.get(node.name))
-            for document in maybe(binding.id.ancestor(T.Document))
-            for uri in maybe(document.uri)
+            for location in maybe(binding.id.location)
         )
 
     def _find_field_scopes(self, node: T.Tree) -> Iterable[T.FieldScope]:

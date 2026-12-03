@@ -9,21 +9,12 @@ from tests.dsl import Caret
 
 
 class TestDefinitionProvider(FakeWorkspaceTestCase):
-    def definitions(
-        self,
-        workspace: ImportIndex,
-        caret: Caret,
-    ) -> list[L.Location]:
-        provider = DefinitionProvider(self.store, workspace)
+    def definitions(self, index: ImportIndex, caret: Caret) -> list[L.Location]:
+        provider = DefinitionProvider(self.store, index)
         return provider.serve(caret.document, caret.point.to_position())
 
     def locations(self, *nodes: T.Tree) -> list[L.Location]:
-        return [
-            node.span.to_location(uri)
-            for node in nodes
-            for doc in maybe(node.ancestor(T.Document))
-            for uri in maybe(doc.uri)
-        ]
+        return [location for node in nodes for location in maybe(node.location)]
 
     def test_local(self):
         index = self.index_workspace(

@@ -26,9 +26,8 @@ class ReferencesProvider:
 
     def _find_var_references(self, node: T.VarId) -> Iterable[L.Location]:
         return (
-            ref.span.to_location(uri)
+            location
             for refs in maybe(node.references)
             for ref in refs
-            for doc in maybe(node.ancestor(T.Document))
-            for uri in maybe(doc.uri)
+            for location in maybe(ref.location)
         )
