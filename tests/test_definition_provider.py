@@ -5,62 +5,25 @@ from joule.features import DefinitionProvider
 from joule.maybe import maybe
 from joule.syntax import trees as T
 from tests import FakeWorkspaceTestCase
-from tests.dsl import FakeDocument
+from tests.dsl import Caret
 
 
 class TestDefinitionProvider(FakeWorkspaceTestCase):
-    def assertVarDefined(
+    def definitions(
         self,
-        index: ImportIndex,
-        doc: FakeDocument,
-        var: T.VarId,
-        *points: T.Point,
-    ):
-        __tracebackhide__ = True
+        workspace: ImportIndex,
+        caret: Caret,
+    ) -> list[L.Location]:
+        provider = DefinitionProvider(self.store, workspace)
+        return provider.serve(caret.document, caret.point.to_position())
 
-        provider = DefinitionProvider(self.store, index)
-
-        for point in points:
-            obtained = provider.serve(doc.document, point.to_position())
-            expected = [var.span.to_location(doc.uri)]
-            self.assertCountEqual(obtained, expected)
-
-    def assertImporteeDefined(
-        self,
-        index: ImportIndex,
-        doc: FakeDocument,
-        importee: FakeDocument,
-        *points: T.Point,
-    ):
-        __tracebackhide__ = True
-        provider = DefinitionProvider(self.store, index)
-
-        for point in points:
-            obtained = provider.serve(doc.document, point.to_position())
-            expected = [importee.document.span.to_location(importee.uri)]
-            self.assertCountEqual(obtained, expected)
-
-    def assertFieldDefined(
-        self,
-        index: ImportIndex,
-        doc: FakeDocument,
-        fields: T.FieldId | list[T.FieldId],
-        *points: T.Point,
-    ):
-        __tracebackhide__ = True
-
-        fields = [fields] if isinstance(fields, T.FieldId) else fields
-        provider = DefinitionProvider(self.store, index)
-
-        for point in points:
-            obtained = provider.serve(doc.document, point.to_position())
-            expected = [
-                L.Location(uri, f.span.to_range())
-                for f in fields
-                for doc in maybe(f.ancestor(T.Document))
-                for uri in maybe(doc.uri)
-            ]
-            self.assertCountEqual(obtained, expected)
+    def locations(self, *nodes: T.Tree) -> list[L.Location]:
+        return [
+            node.span.to_location(uri)
+            for node in nodes
+            for doc in maybe(node.ancestor(T.Document))
+            for uri in maybe(doc.uri)
+        ]
 
     def test_local(self):
         index = self.index_workspace(
@@ -74,10 +37,26 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         )
 
         x = t.var_id_at(1)
-        y = t.var_id_at(2)
+        x_ref1 = t.end_of(3)
+        x_ref2 = t.end_of(4)
 
-        self.assertVarDefined(index, t, x, t.at(3).end, t.at(4).end)
-        self.assertVarDefined(index, t, y, t.at(5).end)
+        self.assertCountEqual(
+            self.locations(x),
+            self.definitions(index, x_ref1),
+        )
+
+        self.assertCountEqual(
+            self.locations(x),
+            self.definitions(index, x_ref2),
+        )
+
+        y = t.var_id_at(2)
+        y_ref = t.end_of(5)
+
+        self.assertCountEqual(
+            self.locations(y),
+            self.definitions(index, y_ref),
+        )
 
     def test_field(self):
         index = self.index_workspace(
@@ -91,7 +70,12 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         )
 
         f = t.field_id_at(1)
-        self.assertFieldDefined(index, t, f, t.at(2).end)
+        f_ref = t.end_of(2)
+
+        self.assertCountEqual(
+            self.locations(f),
+            self.definitions(index, f_ref),
+        )
 
     def test_nested_field(self):
         index = self.index_workspace(
@@ -105,7 +89,12 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         )
 
         f2 = t.field_id_at(1)
-        self.assertFieldDefined(index, t, f2, t.at(2).end)
+        f2_ref = t.end_of(2)
+
+        self.assertCountEqual(
+            self.locations(f2),
+            self.definitions(index, f2_ref),
+        )
 
     def test_field_in_nested_local(self):
         index = self.index_workspace(
@@ -119,7 +108,12 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         )
 
         f = t.field_id_at(1)
-        self.assertFieldDefined(index, t, f, t.at(2).end)
+        f_ref = t.end_of(2)
+
+        self.assertCountEqual(
+            self.locations(f),
+            self.definitions(index, f_ref),
+        )
 
     def test_returned_field(self):
         index = self.index_workspace(
@@ -133,7 +127,12 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         )
 
         f = t.field_id_at(1)
-        self.assertFieldDefined(index, t, f, t.at(2).end)
+        f_ref = t.end_of(2)
+
+        self.assertCountEqual(
+            self.locations(f),
+            self.definitions(index, f_ref),
+        )
 
     def test_field_multi_defs(self):
         index = self.index_workspace(
@@ -148,8 +147,12 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
 
         f1 = t.field_id_at(1)
         f2 = t.field_id_at(2)
+        f_ref = t.end_of(3)
 
-        self.assertFieldDefined(index, t, [f1, f2], t.at(3).end)
+        self.assertCountEqual(
+            self.locations(f1, f2),
+            self.definitions(index, f_ref),
+        )
 
     def test_import(self):
         index = self.index_workspace(
@@ -160,11 +163,25 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
                 >   ^1     ^2
                 """,
             ),
-            t2 := self.fake_document("f2.jsonnet", "1"),
+            t2 := self.fake_document(
+                "f2.jsonnet",
+                "1",
+            ),
         )
 
-        self.assertImporteeDefined(index, t1, t2, t1.at(1).end)
-        self.assertImporteeDefined(index, t1, t2, t1.at(2).end)
+        f2 = t2.document
+        f2_import = t1.end_of(1)
+        f2_importee = t1.end_of(2)
+
+        self.assertListEqual(
+            self.locations(f2),
+            self.definitions(index, f2_import),
+        )
+
+        self.assertCountEqual(
+            self.locations(f2),
+            self.definitions(index, f2_importee),
+        )
 
     def test_self(self):
         index = self.index_workspace(
@@ -178,7 +195,12 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         )
 
         f1 = t.field_id_at(1)
-        self.assertFieldDefined(index, t, f1, t.at(2).end)
+        f1_ref = t.end_of(2)
+
+        self.assertCountEqual(
+            self.locations(f1),
+            self.definitions(index, f1_ref),
+        )
 
     def test_imported_fields(self):
         index = self.index_workspace(
@@ -199,4 +221,35 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         )
 
         f = t2.field_id_at(1)
-        self.assertFieldDefined(index, t1, f, t1.at(1).end)
+        f_ref = t1.end_of(1)
+
+        self.assertCountEqual(
+            self.locations(f),
+            self.definitions(index, f_ref),
+        )
+
+    def test_field_returned_by_imported_fn(self):
+        index = self.index_workspace(
+            t1 := self.fake_document(
+                "f1.jsonnet",
+                """\
+                :   local fn = import "f2.jsonnet"; fn(1).f
+                >                                         ^1
+                """,
+            ),
+            t2 := self.fake_document(
+                "f2.jsonnet",
+                """\
+                :   function(p) { f: p }
+                >                 ^1
+                """,
+            ),
+        )
+
+        f = t2.field_id_at(1)
+        f_ref = t1.end_of(1)
+
+        self.assertCountEqual(
+            self.locations(f),
+            self.definitions(index, f_ref),
+        )

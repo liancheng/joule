@@ -53,6 +53,12 @@ class Symlink(Provisionable):
             raise FileNotFoundError()
 
 
+@D.dataclass
+class Caret:
+    document: T.Document
+    point: T.Point
+
+
 class SpanDSL(T.Span):
     def __repr__(self) -> str:
         return super().__repr__()
@@ -196,6 +202,12 @@ class FakeDocument(Provisionable):
         )
 
         return SpanDSL(merged_span.packed_start, merged_span.packed_end)
+
+    def end_of(self, mark: int) -> Caret:
+        return Caret(self.document, self.at(mark).end)
+
+    def start_of(self, mark: int) -> Caret:
+        return Caret(self.document, self.at(mark).start)
 
     def node_at(self, *marks: int) -> T.Tree:
         if node := self.body.node_at(self.at(*marks)):
