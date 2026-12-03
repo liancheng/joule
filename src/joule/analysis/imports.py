@@ -19,7 +19,7 @@ from joule.syntax import trees as T
 
 __all__ = [
     "BuildObserver",
-    "ImportGraph",
+    "ImportIndex",
     "ImportResolver",
 ]
 
@@ -125,7 +125,7 @@ class ImportResolver:
 
 
 class BuildObserver(Protocol):
-    """Receives the progress of an `ImportGraph` build.
+    """Receives the progress of an `ImportIndex` build.
 
     The build calls the observer from the thread that runs the build.
     """
@@ -143,7 +143,7 @@ type ImporteesMapper = Callable[
 ]
 
 
-class ImportGraph:
+class ImportIndex:
     _root: Path
     _config: SourcesConfig
 
@@ -283,17 +283,17 @@ class ImportGraph:
         return "\n".join(lines) + "\n"
 
     def __len__(self) -> int:
-        # Number of edges in the import graph.
+        # Number of edges in the import index.
         return sum(map(len, self._imports.values()))
 
     @override
     def __repr__(self) -> str:
-        return f"ImportGraph(root={str(self._root)!r}, {len(self)} edges)"
+        return f"ImportIndex(root={str(self._root)!r}, {len(self)} edges)"
 
     @override
     def __eq__(self, other: object) -> bool:
         return (
-            isinstance(other, ImportGraph)
+            isinstance(other, ImportIndex)
             and self._root == other._root
             and self._config == other._config
             and self._imports == other._imports
@@ -310,10 +310,10 @@ class ImportGraph:
         mapper: ImporteesMapper,
         observer: BuildObserver | None,
     ) -> Self:
-        graph = cls(root, config)
+        index = cls(root, config)
         sources = discover_sources(config, root)
         total = len(sources)
-        resolver = graph.resolver()
+        resolver = index.resolver()
         collect_fn = functools.partial(collect_importees, resolver=resolver)
 
         if observer is not None:
@@ -322,12 +322,12 @@ class ImportGraph:
         results = zip(sources, mapper(collect_fn, sources))
 
         for done, (importer, importees) in enumerate(results, start=1):
-            graph._sync_imports(importer, importees)
+            index._sync_imports(importer, importees)
 
             if observer is not None:
                 observer.on_source_collected(done, total)
 
-        return graph
+        return index
 
     def is_source(self, path: Path) -> bool:
         excluded = exclusion_matcher(self._root, tuple(self._config.exclude))
@@ -345,7 +345,7 @@ class ImportGraph:
         )
 
     def _sync_imports(self, importer: Path, importees: Importees):
-        # Removes a source file from the import graph.
+        # Removes a source file from the import index.
         for importee in self._imports.pop(importer, set()):
             self._discard(self._imported_by, importee, importer)
 

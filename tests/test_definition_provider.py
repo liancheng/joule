@@ -1,6 +1,6 @@
 import lsprotocol.types as L
 
-from joule.analysis.imports import ImportGraph
+from joule.analysis.imports import ImportIndex
 from joule.features import DefinitionProvider
 from joule.maybe import maybe
 from joule.syntax import trees as T
@@ -11,14 +11,14 @@ from tests.dsl import FakeDocument
 class TestDefinitionProvider(FakeWorkspaceTestCase):
     def assertVarDefined(
         self,
-        graph: ImportGraph,
+        index: ImportIndex,
         doc: FakeDocument,
         var: T.VarId,
         *points: T.Point,
     ):
         __tracebackhide__ = True
 
-        provider = DefinitionProvider(self.store, graph)
+        provider = DefinitionProvider(self.store, index)
 
         for point in points:
             obtained = provider.serve(doc.document, point.to_position())
@@ -27,13 +27,13 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
 
     def assertImporteeDefined(
         self,
-        graph: ImportGraph,
+        index: ImportIndex,
         doc: FakeDocument,
         importee: FakeDocument,
         *points: T.Point,
     ):
         __tracebackhide__ = True
-        provider = DefinitionProvider(self.store, graph)
+        provider = DefinitionProvider(self.store, index)
 
         for point in points:
             obtained = provider.serve(doc.document, point.to_position())
@@ -42,7 +42,7 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
 
     def assertFieldDefined(
         self,
-        graph: ImportGraph,
+        index: ImportIndex,
         doc: FakeDocument,
         fields: T.FieldId | list[T.FieldId],
         *points: T.Point,
@@ -50,7 +50,7 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         __tracebackhide__ = True
 
         fields = [fields] if isinstance(fields, T.FieldId) else fields
-        provider = DefinitionProvider(self.store, graph)
+        provider = DefinitionProvider(self.store, index)
 
         for point in points:
             obtained = provider.serve(doc.document, point.to_position())
@@ -63,7 +63,7 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
             self.assertCountEqual(obtained, expected)
 
     def test_local(self):
-        graph = self.index_workspace(
+        index = self.index_workspace(
             t := self.fake_document(
                 "f.jsonnet",
                 """\
@@ -76,11 +76,11 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         x = t.var_id_at(1)
         y = t.var_id_at(2)
 
-        self.assertVarDefined(graph, t, x, t.at(3).end, t.at(4).end)
-        self.assertVarDefined(graph, t, y, t.at(5).end)
+        self.assertVarDefined(index, t, x, t.at(3).end, t.at(4).end)
+        self.assertVarDefined(index, t, y, t.at(5).end)
 
     def test_field(self):
-        graph = self.index_workspace(
+        index = self.index_workspace(
             t := self.fake_document(
                 "f.jsonnet",
                 """\
@@ -91,10 +91,10 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         )
 
         f = t.field_id_at(1)
-        self.assertFieldDefined(graph, t, f, t.at(2).end)
+        self.assertFieldDefined(index, t, f, t.at(2).end)
 
     def test_nested_field(self):
-        graph = self.index_workspace(
+        index = self.index_workspace(
             t := self.fake_document(
                 "f.jsonnet",
                 """\
@@ -105,10 +105,10 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         )
 
         f2 = t.field_id_at(1)
-        self.assertFieldDefined(graph, t, f2, t.at(2).end)
+        self.assertFieldDefined(index, t, f2, t.at(2).end)
 
     def test_field_in_nested_local(self):
-        graph = self.index_workspace(
+        index = self.index_workspace(
             t := self.fake_document(
                 "f.jsonnet",
                 """\
@@ -119,10 +119,10 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         )
 
         f = t.field_id_at(1)
-        self.assertFieldDefined(graph, t, f, t.at(2).end)
+        self.assertFieldDefined(index, t, f, t.at(2).end)
 
     def test_returned_field(self):
-        graph = self.index_workspace(
+        index = self.index_workspace(
             t := self.fake_document(
                 "f.jsonnet",
                 """\
@@ -133,10 +133,10 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         )
 
         f = t.field_id_at(1)
-        self.assertFieldDefined(graph, t, f, t.at(2).end)
+        self.assertFieldDefined(index, t, f, t.at(2).end)
 
     def test_field_multi_defs(self):
-        graph = self.index_workspace(
+        index = self.index_workspace(
             t := self.fake_document(
                 "f.jsonnet",
                 """\
@@ -149,10 +149,10 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         f1 = t.field_id_at(1)
         f2 = t.field_id_at(2)
 
-        self.assertFieldDefined(graph, t, [f1, f2], t.at(3).end)
+        self.assertFieldDefined(index, t, [f1, f2], t.at(3).end)
 
     def test_import(self):
-        graph = self.index_workspace(
+        index = self.index_workspace(
             t1 := self.fake_document(
                 "f1.jsonnet",
                 """\
@@ -163,11 +163,11 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
             t2 := self.fake_document("f2.jsonnet", "1"),
         )
 
-        self.assertImporteeDefined(graph, t1, t2, t1.at(1).end)
-        self.assertImporteeDefined(graph, t1, t2, t1.at(2).end)
+        self.assertImporteeDefined(index, t1, t2, t1.at(1).end)
+        self.assertImporteeDefined(index, t1, t2, t1.at(2).end)
 
     def test_self(self):
-        graph = self.index_workspace(
+        index = self.index_workspace(
             t := self.fake_document(
                 "f.jsonnet",
                 """\
@@ -178,10 +178,10 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         )
 
         f1 = t.field_id_at(1)
-        self.assertFieldDefined(graph, t, f1, t.at(2).end)
+        self.assertFieldDefined(index, t, f1, t.at(2).end)
 
     def test_imported_fields(self):
-        graph = self.index_workspace(
+        index = self.index_workspace(
             t1 := self.fake_document(
                 "f1.jsonnet",
                 """\
@@ -199,4 +199,4 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
         )
 
         f = t2.field_id_at(1)
-        self.assertFieldDefined(graph, t1, f, t1.at(1).end)
+        self.assertFieldDefined(index, t1, f, t1.at(1).end)

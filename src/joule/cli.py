@@ -6,7 +6,7 @@ from typing import Annotated
 import typer
 from typer import Typer
 
-from joule.analysis.imports import ImportGraph
+from joule.analysis.imports import ImportIndex
 from joule.analysis.sources import discover_sources
 from joule.config import SourcesConfig
 from joule.server import server
@@ -53,7 +53,7 @@ def benchmark(
         ),
     ] = None,
 ):
-    """Benchmark discovering Jsonnet files and building the import graph."""
+    """Benchmark discovering Jsonnet files and building the import index."""
     root = root.resolve()
 
     config = SourcesConfig(
@@ -67,15 +67,15 @@ def benchmark(
     discovered = time.perf_counter()
 
     # The build runs the discovery again.
-    graph = ImportGraph.build_in_parallel(root, config)
+    index = ImportIndex.build_in_parallel(root, config)
     built = time.perf_counter()
-    edges = len(graph)
+    edges = len(index)
 
     typer.echo(
         dedent(
             f"""\
             Discovered {len(sources)} source(s) in {discovered - start:.3f}s
-            Built the import graph ({edges} import edge(s)), including the discovery, in {built - discovered:.3f}s
+            Built the import index ({edges} import edge(s)), including the discovery, in {built - discovered:.3f}s
             """
         )
     )

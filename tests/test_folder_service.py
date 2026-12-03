@@ -5,7 +5,7 @@ from unittest import mock
 
 import lsprotocol.types as L
 
-from joule.analysis.imports import BuildObserver, ImportGraph
+from joule.analysis.imports import BuildObserver, ImportIndex
 from joule.config import Config, SourcesConfig
 from joule.server import FolderService
 from tests import FakeWorkspaceTestCase
@@ -38,10 +38,10 @@ class TestFolderService(FakeWorkspaceTestCase):
         self.assertFalse(service.ready)
         A.run(service.start())
 
-        graph = self.assertIsDefined(service.graph)
-        self.assertImports(graph, importer=f3, importees=[f1])
-        self.assertImports(graph, importer=f1, importees=[])
-        self.assertImportGraphInSync(graph)
+        index = self.assertIsDefined(service.index)
+        self.assertImports(index, importer=f3, importees=[f1])
+        self.assertImports(index, importer=f1, importees=[])
+        self.assertImportIndexInSync(index)
 
     def test_symlinked_root_event_through_symlink(self):
         self.provision(
@@ -56,11 +56,11 @@ class TestFolderService(FakeWorkspaceTestCase):
         self.provision(self.file("real/f1.jsonnet", 'import "f2.libsonnet"'))
         self.send(service, L.FileChangeType.Changed, "link/f1.jsonnet")
 
-        graph = self.assertIsDefined(service.graph)
-        self.assertImports(graph, importer=f1, importees=[f2])
+        index = self.assertIsDefined(service.index)
+        self.assertImports(index, importer=f1, importees=[f2])
 
         with self.workspace_root("real"):
-            self.assertImportGraphInSync(graph)
+            self.assertImportIndexInSync(index)
 
     def test_symlinked_root_event_through_real_path(self):
         self.provision(
@@ -75,11 +75,11 @@ class TestFolderService(FakeWorkspaceTestCase):
         self.provision(self.file("real/f1.jsonnet", 'import "f2.libsonnet"'))
         self.send(service, L.FileChangeType.Changed, "real/f1.jsonnet")
 
-        graph = self.assertIsDefined(service.graph)
-        self.assertImports(graph, importer=f1, importees=[f2])
+        index = self.assertIsDefined(service.index)
+        self.assertImports(index, importer=f1, importees=[f2])
 
         with self.workspace_root("real"):
-            self.assertImportGraphInSync(graph)
+            self.assertImportIndexInSync(index)
 
 
 class FakeProgressSender:
@@ -114,7 +114,7 @@ def fail_after_discovery(
     config: SourcesConfig,
     *,
     observer: BuildObserver,
-) -> ImportGraph:
+) -> ImportIndex:
     del root, config
     observer.on_discovery_done(1)
     raise RuntimeError("The build failed.")
@@ -125,7 +125,7 @@ def fail_before_discovery_done(
     config: SourcesConfig,
     *,
     observer: BuildObserver,
-) -> ImportGraph:
+) -> ImportIndex:
     del root, config, observer
     raise RuntimeError("The build failed.")
 
@@ -137,7 +137,7 @@ class TestFolderServiceProgress(FakeWorkspaceTestCase):
 
     def tokens(self) -> tuple[str, str]:
         uri = self.root.as_uri()
-        return f"joule/discovery/{uri}", f"joule/import-graph/{uri}"
+        return f"joule/discovery/{uri}", f"joule/import-index/{uri}"
 
     def test_discovery_begins_without_percentage(self):
         self.provision(self.file("f1.jsonnet"))
@@ -155,22 +155,22 @@ class TestFolderServiceProgress(FakeWorkspaceTestCase):
             "Discovering Jsonnet sources: workspace",
         )
 
-    def test_import_graph_reports_each_percentage_once(self):
+    def test_import_index_reports_each_percentage_once(self):
         self.provision(*(self.file(f"f{i}.jsonnet") for i in range(1, 5)))
 
         sender = FakeProgressSender()
         A.run(self.progress_service(sender).start())
 
-        _, graph = self.tokens()
+        _, index = self.tokens()
         self.assertEqual(
-            sender.kinds(graph),
+            sender.kinds(index),
             ["create", "begin", "report", "report", "report", "report", "end"],
         )
 
-        [begin] = sender.values(graph, "begin")
+        [begin] = sender.values(index, "begin")
         self.assertEqual(begin.percentage, 0)
 
-        reports = sender.values(graph, "report")
+        reports = sender.values(index, "report")
         self.assertEqual(
             [r.percentage for r in reports],
             [25, 50, 75, 100],
@@ -180,28 +180,28 @@ class TestFolderServiceProgress(FakeWorkspaceTestCase):
             ["1/4 files", "2/4 files", "3/4 files", "4/4 files"],
         )
 
-    def test_import_graph_sends_at_most_101_reports(self):
+    def test_import_index_sends_at_most_101_reports(self):
         self.provision(*(self.file(f"f{i}.jsonnet") for i in range(200)))
 
         sender = FakeProgressSender()
         A.run(self.progress_service(sender).start())
 
-        _, graph = self.tokens()
-        percentages = [r.percentage for r in sender.values(graph, "report")]
+        _, index = self.tokens()
+        percentages = [r.percentage for r in sender.values(index, "report")]
 
         self.assertLessEqual(len(percentages), 101)
         self.assertEqual(percentages, sorted(set(percentages)))
         self.assertEqual(percentages[-1], 100)
 
-    def test_no_sources_ends_import_graph_at_once(self):
+    def test_no_sources_ends_import_index_at_once(self):
         sender = FakeProgressSender()
         A.run(self.progress_service(sender).start())
 
-        discovery, graph = self.tokens()
+        discovery, index = self.tokens()
         self.assertEqual(sender.kinds(discovery), ["create", "begin", "end"])
-        self.assertEqual(sender.kinds(graph), ["create", "begin", "end"])
+        self.assertEqual(sender.kinds(index), ["create", "begin", "end"])
 
-        [end] = sender.values(graph, "end")
+        [end] = sender.values(index, "end")
         self.assertEqual(end.message, "0 files")
 
     def test_build_raises_after_discovery(self):
@@ -212,7 +212,7 @@ class TestFolderServiceProgress(FakeWorkspaceTestCase):
 
         with (
             mock.patch.object(
-                ImportGraph,
+                ImportIndex,
                 "build_in_parallel",
                 new=fail_after_discovery,
             ),
@@ -220,9 +220,9 @@ class TestFolderServiceProgress(FakeWorkspaceTestCase):
         ):
             A.run(service.start())
 
-        discovery, graph = self.tokens()
+        discovery, index = self.tokens()
         self.assertEqual(sender.kinds(discovery), ["create", "begin", "end"])
-        self.assertEqual(sender.kinds(graph), ["create", "begin", "end"])
+        self.assertEqual(sender.kinds(index), ["create", "begin", "end"])
 
     def test_build_raises_before_discovery_done(self):
         sender = FakeProgressSender()
@@ -230,7 +230,7 @@ class TestFolderServiceProgress(FakeWorkspaceTestCase):
 
         with (
             mock.patch.object(
-                ImportGraph,
+                ImportIndex,
                 "build_in_parallel",
                 new=fail_before_discovery_done,
             ),
@@ -238,6 +238,6 @@ class TestFolderServiceProgress(FakeWorkspaceTestCase):
         ):
             A.run(service.start())
 
-        discovery, graph = self.tokens()
+        discovery, index = self.tokens()
         self.assertEqual(sender.kinds(discovery), ["create", "begin", "end"])
-        self.assertEqual(sender.kinds(graph), ["create", "end"])
+        self.assertEqual(sender.kinds(index), ["create", "end"])

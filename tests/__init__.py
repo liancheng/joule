@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 import ocdiff
 
 from joule.analysis.documents import DocumentStore
-from joule.analysis.imports import ImportGraph
+from joule.analysis.imports import ImportIndex
 from joule.config import SourcesConfig
 from joule.syntax.trees import Tree
 from tests.dsl import (
@@ -81,12 +81,12 @@ class FakeWorkspaceTestCase(TreeTestCase):
         self.root = self.sandbox_root
         self.sources_config = SourcesConfig()
         self.store = FakeDocumentStore(self.sandbox_root)
-        self.addTypeEqualityFunc(ImportGraph, self.assertImportGraphEqual)
+        self.addTypeEqualityFunc(ImportIndex, self.assertImportIndexEqual)
 
-    def assertImportGraphEqual(
+    def assertImportIndexEqual(
         self,
-        first: ImportGraph,
-        second: ImportGraph,
+        first: ImportIndex,
+        second: ImportIndex,
         msg: str | None = None,
     ):
         __tracebackhide__ = True
@@ -95,13 +95,13 @@ class FakeWorkspaceTestCase(TreeTestCase):
             diff = ocdiff.console_diff(first.pretty, second.pretty)
             raise self.failureException(diff if msg is None else f"{msg}\n{diff}")
 
-    def assertImportGraphInSync(self, graph: ImportGraph):
+    def assertImportIndexInSync(self, index: ImportIndex):
         __tracebackhide__ = True
-        self.assertEqual(graph, self._build_import_graph())
+        self.assertEqual(index, self._build_import_index())
 
     def assertImports(
         self,
-        graph: ImportGraph,
+        index: ImportIndex,
         *,
         importer: File,
         importees: list[File],
@@ -109,16 +109,16 @@ class FakeWorkspaceTestCase(TreeTestCase):
         __tracebackhide__ = True
 
         self.assertSetEqual(
-            graph.imports_of(importer.path),
+            index.imports_of(importer.path),
             {importee.path for importee in importees},
         )
 
         for importee in importees:
-            self.assertIn(importer.path, graph.importers_of(importee.path))
-            self.assertIn(importee.path, graph.imports_of(importer.path))
+            self.assertIn(importer.path, index.importers_of(importee.path))
+            self.assertIn(importee.path, index.imports_of(importer.path))
 
-    def _build_import_graph(self) -> ImportGraph:
-        return ImportGraph.build(self.root, self.sources_config)
+    def _build_import_index(self) -> ImportIndex:
+        return ImportIndex.build(self.root, self.sources_config)
 
     def delete(self, *paths: str | Path):
         for path in paths:
@@ -187,6 +187,6 @@ class FakeWorkspaceTestCase(TreeTestCase):
     def fake_document(self, path: str, source: str) -> FakeDocument:
         return FakeDocument(source, self.root.joinpath(path).as_uri())
 
-    def index_workspace(self, *entries: Provisionable) -> ImportGraph:
+    def index_workspace(self, *entries: Provisionable) -> ImportIndex:
         self.provision(*entries)
-        return self._build_import_graph()
+        return self._build_import_index()

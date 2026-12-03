@@ -37,7 +37,7 @@ class FolderProgress(BuildObserver):
     _sender: ProgressSender
     _name: str
     _discovery_token: str
-    _graph_token: str
+    _index_token: str
 
     # The tokens that the client created and that did not end yet. Only the event
     # loop uses it.
@@ -57,13 +57,13 @@ class FolderProgress(BuildObserver):
         self._sender = sender
         self._name = folder.name
         self._discovery_token = f"joule/discovery/{folder.uri}"
-        self._graph_token = f"joule/import-graph/{folder.uri}"
+        self._index_token = f"joule/import-index/{folder.uri}"
         self._open = set()
         self._percentage = None
 
     async def start(self) -> None:
         """Creates both tokens and begins the discovery as a spinner."""
-        for token in (self._discovery_token, self._graph_token):
+        for token in (self._discovery_token, self._index_token):
             await self._sender.create_async(token)
             self._open.add(token)
 
@@ -80,7 +80,7 @@ class FolderProgress(BuildObserver):
         self._loop.call_soon(barrier.set_result, None)
         await barrier
 
-        for token in (self._discovery_token, self._graph_token):
+        for token in (self._discovery_token, self._index_token):
             self._end(token)
 
     @override
@@ -104,19 +104,19 @@ class FolderProgress(BuildObserver):
         self._end(self._discovery_token)
 
         self._sender.begin(
-            self._graph_token,
+            self._index_token,
             L.WorkDoneProgressBegin(
-                title=f"Building import graph: {self._name}",
+                title=f"Building import index: {self._name}",
                 percentage=0,
             ),
         )
 
         if sources == 0:
-            self._end(self._graph_token, message="0 files")
+            self._end(self._index_token, message="0 files")
 
     def _report(self, percentage: int, done: int, total: int) -> None:
         self._sender.report(
-            self._graph_token,
+            self._index_token,
             L.WorkDoneProgressReport(
                 percentage=percentage,
                 message=f"{done}/{total} files",
