@@ -27,6 +27,7 @@ dev = [
     "ocdiff>=0.0.51",
     "parsy>=2.2",
     "pygls>=2.1.1",
+    "pynvim>=0.6.0",
     "pytest>=9.0.3",
     "ruff>=0.15.0",
 ]
