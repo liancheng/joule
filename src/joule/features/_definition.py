@@ -46,7 +46,7 @@ class DefinitionProvider:
         return (
             var.span.to_location(uri)
             for var in maybe(node.var)
-            for document in maybe(var.document)
+            for document in maybe(var.ancestor(T.Document))
             for uri in maybe(document.uri)
         )
 
@@ -60,7 +60,7 @@ class DefinitionProvider:
     def _find_importee_document(self, node: T.Import) -> T.Document | None:
         return optional(
             importee_doc
-            for importer_doc in maybe(node.document)
+            for importer_doc in maybe(node.ancestor(T.Document))
             for importer_uri in maybe(importer_doc.uri)
             for importee_path in maybe(
                 self.graph.resolver().resolve(
@@ -77,7 +77,7 @@ class DefinitionProvider:
             for parent in maybe(node.parent)
             for scope in self._find_field_scopes(parent.to(T.FieldAccess).target)
             for binding in maybe(scope.get(node.name))
-            for document in maybe(binding.id.document)
+            for document in maybe(binding.id.ancestor(T.Document))
             for uri in maybe(document.uri)
         )
 

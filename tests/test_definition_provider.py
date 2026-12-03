@@ -57,8 +57,8 @@ class TestDefinitionProvider(FakeWorkspaceTestCase):
             expected = [
                 L.Location(uri, f.span.to_range())
                 for f in fields
-                for root in maybe(f.document)
-                for uri in maybe(root.uri)
+                for doc in maybe(f.ancestor(T.Document))
+                for uri in maybe(doc.uri)
             ]
             self.assertCountEqual(obtained, expected)
 
