@@ -148,38 +148,38 @@ class TestImportIndex(FakeWorkspaceTestCase):
     # ---
 
     def test_file_changed(self):
-        index = self.index_workspace(
+        w = self.index_workspace(
             f1 := self.file("f1.jsonnet", 'import "f2.libsonnet"'),
             self.file("f2.libsonnet", "1"),
             f3 := self.file("f3.libsonnet", "2"),
         )
 
         self.provision(self.file("f1.jsonnet", 'import "f3.libsonnet"'))
-        index.on_file_changed(f1.path)
+        w.on_file_changed(f1.path)
 
-        self.assertImports(index, importer=f1, importees=[f3])
-        self.assertImportIndexInSync(index)
+        self.assertImports(w, importer=f1, importees=[f3])
+        self.assertImportIndexInSync(w)
 
     def test_file_changed_syntax_error(self):
-        index = self.index_workspace(
+        w = self.index_workspace(
             f1 := self.file("f1.jsonnet", 'import "f2.libsonnet"'),
             f2 := self.file("f2.libsonnet", "1"),
         )
 
         self.provision(self.file("f1.jsonnet", '[import "f2.libsonnet", {]'))
-        index.on_file_changed(f1.path)
+        w.on_file_changed(f1.path)
 
-        self.assertImports(index, importer=f1, importees=[f2])
-        self.assertImportIndexInSync(index)
+        self.assertImports(w, importer=f1, importees=[f2])
+        self.assertImportIndexInSync(w)
 
         self.provision(self.file("f1.jsonnet", "{}"))
-        index.on_file_changed(f1.path)
+        w.on_file_changed(f1.path)
 
-        self.assertImports(index, importer=f1, importees=[])
-        self.assertImportIndexInSync(index)
+        self.assertImports(w, importer=f1, importees=[])
+        self.assertImportIndexInSync(w)
 
     def test_file_created_already_indexed(self):
-        index = self.index_workspace(
+        w = self.index_workspace(
             f1 := self.file("f1.jsonnet", 'import "f2.libsonnet"'),
             self.file("f2.libsonnet", "1"),
             f3 := self.file("f3.libsonnet", "2"),
@@ -187,10 +187,10 @@ class TestImportIndex(FakeWorkspaceTestCase):
 
         # On macOS, editors can report a change as a creation.
         self.provision(self.file("f1.jsonnet", 'import "f3.libsonnet"'))
-        index.on_file_created(f1.path)
+        w.on_file_created(f1.path)
 
-        self.assertImports(index, importer=f1, importees=[f3])
-        self.assertImportIndexInSync(index)
+        self.assertImports(w, importer=f1, importees=[f3])
+        self.assertImportIndexInSync(w)
 
     def test_file_created_resolves_import(self):
         f2 = self.file(
@@ -198,7 +198,7 @@ class TestImportIndex(FakeWorkspaceTestCase):
             'import "f1.jsonnet"',
         )
 
-        index = self.index_workspace(
+        w = self.index_workspace(
             f1 := self.file(
                 "f1.jsonnet",
                 'import "f2.libsonnet"',
@@ -206,17 +206,17 @@ class TestImportIndex(FakeWorkspaceTestCase):
         )
 
         self.provision(self.file("f2.libsonnet", f2.text))
-        index.on_file_created(f2.path)
+        w.on_file_created(f2.path)
 
-        self.assertImports(index, importer=f1, importees=[f2])
-        self.assertImports(index, importer=f2, importees=[f1])
-        self.assertImportIndexInSync(index)
+        self.assertImports(w, importer=f1, importees=[f2])
+        self.assertImports(w, importer=f2, importees=[f1])
+        self.assertImportIndexInSync(w)
 
     def test_file_created_shadows_jpath(self):
         local = self.file("app/lib.libsonnet", "2")
 
         with self.jpaths("vendor"):
-            index = self.index_workspace(
+            w = self.index_workspace(
                 f1 := self.file(
                     "app/f1.jsonnet",
                     'import "lib.libsonnet"',
@@ -228,10 +228,10 @@ class TestImportIndex(FakeWorkspaceTestCase):
             )
 
             self.provision(self.file("app/lib.libsonnet", local.text))
-            index.on_file_created(local.path)
+            w.on_file_created(local.path)
 
-            self.assertImports(index, importer=f1, importees=[local])
-            self.assertImportIndexInSync(index)
+            self.assertImports(w, importer=f1, importees=[local])
+            self.assertImportIndexInSync(w)
 
     def test_file_created_with_same_file_name(self):
         lib_util = self.file(
@@ -239,7 +239,7 @@ class TestImportIndex(FakeWorkspaceTestCase):
             "1",
         )
 
-        index = self.index_workspace(
+        w = self.index_workspace(
             f1 := self.file(
                 "a/f1.jsonnet",
                 'import "util.libsonnet"',
@@ -255,12 +255,12 @@ class TestImportIndex(FakeWorkspaceTestCase):
         )
 
         self.provision(self.file("lib/util.libsonnet", lib_util.text))
-        index.on_file_created(lib_util.path)
+        w.on_file_created(lib_util.path)
 
-        self.assertImports(index, importer=f1, importees=[])
-        self.assertImports(index, importer=f2, importees=[lib_util])
-        self.assertImports(index, importer=f3, importees=[])
-        self.assertImportIndexInSync(index)
+        self.assertImports(w, importer=f1, importees=[])
+        self.assertImports(w, importer=f2, importees=[lib_util])
+        self.assertImports(w, importer=f3, importees=[])
+        self.assertImportIndexInSync(w)
 
     def test_file_created_not_a_source(self):
         data = self.file(
@@ -268,7 +268,7 @@ class TestImportIndex(FakeWorkspaceTestCase):
             "{}",
         )
 
-        index = self.index_workspace(
+        w = self.index_workspace(
             f := self.file(
                 "f1.jsonnet",
                 """\
@@ -280,16 +280,16 @@ class TestImportIndex(FakeWorkspaceTestCase):
         )
 
         self.provision(self.file("data.json", data.text), self.file("notes.txt"))
-        index.on_file_created(data.path)
-        index.on_file_created(self.root.joinpath("notes.txt"))
+        w.on_file_created(data.path)
+        w.on_file_created(self.root.joinpath("notes.txt"))
 
         # Only `import` makes edges, also for files that are not sources.
-        self.assertImports(index, importer=f, importees=[data])
-        self.assertImportIndexInSync(index)
+        self.assertImports(w, importer=f, importees=[data])
+        self.assertImportIndexInSync(w)
 
     def test_file_deleted_falls_back_to_jpath(self):
         with self.jpaths("vendor"):
-            index = self.index_workspace(
+            w = self.index_workspace(
                 f1 := self.file(
                     "app/f1.jsonnet",
                     'import "lib.libsonnet"',
@@ -305,13 +305,13 @@ class TestImportIndex(FakeWorkspaceTestCase):
             )
 
             self.delete("app/lib.libsonnet")
-            index.on_file_deleted(local.path)
+            w.on_file_deleted(local.path)
 
-            self.assertImports(index, importer=f1, importees=[vendored])
-            self.assertImportIndexInSync(index)
+            self.assertImports(w, importer=f1, importees=[vendored])
+            self.assertImportIndexInSync(w)
 
     def test_file_deleted_importee(self):
-        index = self.index_workspace(
+        w = self.index_workspace(
             f1 := self.file(
                 "f1.jsonnet",
                 'import "./f2.libsonnet"',
@@ -323,20 +323,20 @@ class TestImportIndex(FakeWorkspaceTestCase):
         )
 
         self.delete("f2.libsonnet")
-        index.on_file_deleted(f2.path)
+        w.on_file_deleted(f2.path)
 
-        self.assertImports(index, importer=f1, importees=[])
-        self.assertImportIndexInSync(index)
+        self.assertImports(w, importer=f1, importees=[])
+        self.assertImportIndexInSync(w)
 
         # The unresolved import resolves again when the file comes back.
         self.provision(self.file("f2.libsonnet", f2.text))
-        index.on_file_created(f2.path)
+        w.on_file_created(f2.path)
 
-        self.assertImports(index, importer=f1, importees=[f2])
-        self.assertImportIndexInSync(index)
+        self.assertImports(w, importer=f1, importees=[f2])
+        self.assertImportIndexInSync(w)
 
     def test_file_deleted_importer(self):
-        index = self.index_workspace(
+        w = self.index_workspace(
             f1 := self.file(
                 "f1.jsonnet",
                 '[import "f2.libsonnet", {]',
@@ -348,14 +348,14 @@ class TestImportIndex(FakeWorkspaceTestCase):
         )
 
         self.delete("f1.jsonnet")
-        index.on_file_deleted(f1.path)
+        w.on_file_deleted(f1.path)
 
-        self.assertImports(index, importer=f1, importees=[])
-        self.assertImportIndexInSync(index)
+        self.assertImports(w, importer=f1, importees=[])
+        self.assertImportIndexInSync(w)
 
     def test_pretty(self):
         with self.jpaths("."):
-            index = self.index_workspace(
+            w = self.index_workspace(
                 self.file(
                     "lib/f2.libsonnet",
                     "1",
@@ -371,7 +371,7 @@ class TestImportIndex(FakeWorkspaceTestCase):
             )
 
             self.assertEqual(
-                index.pretty,
+                w.pretty,
                 dedent(
                     """\
                     imports:
@@ -389,7 +389,7 @@ class TestImportIndex(FakeWorkspaceTestCase):
             )
 
             self.assertEqual(
-                repr(index),
+                repr(w),
                 f"ImportIndex(root={str(self.root)!r}, 1 edges)",
             )
 
