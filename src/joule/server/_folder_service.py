@@ -4,14 +4,14 @@ from pathlib import Path
 
 from lsprotocol import types as L
 
-from joule.analysis.imports import ImportGraph
+from joule.analysis.imports import ImportIndex
 from joule.config import Config
 
 from ._progress import FolderProgress, ProgressSender
 
 
 class FolderService:
-    graph: ImportGraph | None
+    index: ImportIndex | None
 
     _config: Config
     _folder: L.WorkspaceFolder
@@ -28,7 +28,7 @@ class FolderService:
         config: Config,
         sender: ProgressSender | None = None,
     ):
-        self.graph = None
+        self.index = None
         self._folder = folder
         self._config = config
         self._sender = sender
@@ -51,8 +51,8 @@ class FolderService:
         progress = await self._start_progress()
 
         try:
-            build = ImportGraph.build_in_parallel
-            graph = await A.to_thread(
+            build = ImportIndex.build_in_parallel
+            index = await A.to_thread(
                 build,
                 self.root,
                 self._config.sources,
@@ -62,7 +62,7 @@ class FolderService:
             if progress is not None:
                 await progress.finish()
 
-        self.graph = graph
+        self.index = index
 
         # The build can already see some of these changes. The events are idempotent,
         # so it is safe to apply them again.
@@ -80,7 +80,7 @@ class FolderService:
         return progress
 
     def on_file_event(self, event: L.FileEvent):
-        match self.graph:
+        match self.index:
             case None:
                 self._pending_events.append(event)
             case index:
@@ -104,4 +104,4 @@ class FolderService:
 
     @property
     def ready(self) -> bool:
-        return self.graph is not None
+        return self.index is not None

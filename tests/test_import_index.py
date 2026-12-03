@@ -1,7 +1,7 @@
 from textwrap import dedent
 from typing import override
 
-from joule.analysis.imports import BuildObserver, ImportGraph
+from joule.analysis.imports import BuildObserver, ImportIndex
 from tests import FakeWorkspaceTestCase
 
 
@@ -20,11 +20,11 @@ class RecordingObserver(BuildObserver):
         self.calls.append(("on_source_collected", done, total))
 
 
-class TestImportGraph(FakeWorkspaceTestCase):
+class TestImportIndex(FakeWorkspaceTestCase):
     def test_simple_import(self):
         with self.jpaths("."):
             self.assertImports(
-                graph=self.index_workspace(
+                index=self.index_workspace(
                     f1 := self.file(
                         "f1.jsonnet",
                         """\
@@ -44,7 +44,7 @@ class TestImportGraph(FakeWorkspaceTestCase):
     def test_duplicate_imports(self):
         with self.jpaths("."):
             self.assertImports(
-                graph=self.index_workspace(
+                index=self.index_workspace(
                     f1 := self.file(
                         "f1.jsonnet",
                         """\
@@ -63,7 +63,7 @@ class TestImportGraph(FakeWorkspaceTestCase):
     def test_importer_dir_over_jpaths(self):
         with self.jpaths("lib"):
             self.assertImports(
-                graph=self.index_workspace(
+                index=self.index_workspace(
                     f1 := self.file("f1.jsonnet", "import 'f2.libsonnet'"),
                     f2 := self.file("f2.libsonnet", "1"),
                     self.file("lib/f2.libsonnet", "2"),
@@ -75,7 +75,7 @@ class TestImportGraph(FakeWorkspaceTestCase):
     def test_data_importee(self):
         # Source discovery does not find `.json` files, but they are importees.
         self.assertImports(
-            graph=self.index_workspace(
+            index=self.index_workspace(
                 f1 := self.file("f.jsonnet", 'import "data.json"'),
                 f2 := self.file("data.json", "{}"),
             ),
@@ -85,7 +85,7 @@ class TestImportGraph(FakeWorkspaceTestCase):
 
     def test_unresolved_import(self):
         self.assertImports(
-            graph=self.index_workspace(
+            index=self.index_workspace(
                 f := self.file(
                     "f.jsonnet",
                     'import "missing.libsonnet"',
@@ -102,7 +102,7 @@ class TestImportGraph(FakeWorkspaceTestCase):
         )
 
         self.assertImports(
-            graph=self.index_workspace(
+            index=self.index_workspace(
                 f := self.file(
                     "f1.jsonnet",
                     """\
@@ -118,7 +118,7 @@ class TestImportGraph(FakeWorkspaceTestCase):
 
     def test_no_imports(self):
         self.assertImports(
-            graph=self.index_workspace(
+            index=self.index_workspace(
                 f := self.file("app/f1.jsonnet", "{}"),
             ),
             importer=f,
@@ -127,9 +127,9 @@ class TestImportGraph(FakeWorkspaceTestCase):
 
     def test_source_with_syntax_error(self):
         self.assertImports(
-            graph=self.index_workspace(
+            index=self.index_workspace(
                 # The syntax error affects only the 2nd array element. Thus the import
-                # still parses, and the import graph records it.
+                # still parses, and the import index records it.
                 f1 := self.file(
                     "f1.jsonnet",
                     """\
@@ -148,38 +148,38 @@ class TestImportGraph(FakeWorkspaceTestCase):
     # ---
 
     def test_file_changed(self):
-        graph = self.index_workspace(
+        index = self.index_workspace(
             f1 := self.file("f1.jsonnet", 'import "f2.libsonnet"'),
             self.file("f2.libsonnet", "1"),
             f3 := self.file("f3.libsonnet", "2"),
         )
 
         self.provision(self.file("f1.jsonnet", 'import "f3.libsonnet"'))
-        graph.on_file_changed(f1.path)
+        index.on_file_changed(f1.path)
 
-        self.assertImports(graph, importer=f1, importees=[f3])
-        self.assertImportGraphInSync(graph)
+        self.assertImports(index, importer=f1, importees=[f3])
+        self.assertImportIndexInSync(index)
 
     def test_file_changed_syntax_error(self):
-        graph = self.index_workspace(
+        index = self.index_workspace(
             f1 := self.file("f1.jsonnet", 'import "f2.libsonnet"'),
             f2 := self.file("f2.libsonnet", "1"),
         )
 
         self.provision(self.file("f1.jsonnet", '[import "f2.libsonnet", {]'))
-        graph.on_file_changed(f1.path)
+        index.on_file_changed(f1.path)
 
-        self.assertImports(graph, importer=f1, importees=[f2])
-        self.assertImportGraphInSync(graph)
+        self.assertImports(index, importer=f1, importees=[f2])
+        self.assertImportIndexInSync(index)
 
         self.provision(self.file("f1.jsonnet", "{}"))
-        graph.on_file_changed(f1.path)
+        index.on_file_changed(f1.path)
 
-        self.assertImports(graph, importer=f1, importees=[])
-        self.assertImportGraphInSync(graph)
+        self.assertImports(index, importer=f1, importees=[])
+        self.assertImportIndexInSync(index)
 
     def test_file_created_already_indexed(self):
-        graph = self.index_workspace(
+        index = self.index_workspace(
             f1 := self.file("f1.jsonnet", 'import "f2.libsonnet"'),
             self.file("f2.libsonnet", "1"),
             f3 := self.file("f3.libsonnet", "2"),
@@ -187,10 +187,10 @@ class TestImportGraph(FakeWorkspaceTestCase):
 
         # On macOS, editors can report a change as a creation.
         self.provision(self.file("f1.jsonnet", 'import "f3.libsonnet"'))
-        graph.on_file_created(f1.path)
+        index.on_file_created(f1.path)
 
-        self.assertImports(graph, importer=f1, importees=[f3])
-        self.assertImportGraphInSync(graph)
+        self.assertImports(index, importer=f1, importees=[f3])
+        self.assertImportIndexInSync(index)
 
     def test_file_created_resolves_import(self):
         f2 = self.file(
@@ -198,7 +198,7 @@ class TestImportGraph(FakeWorkspaceTestCase):
             'import "f1.jsonnet"',
         )
 
-        graph = self.index_workspace(
+        index = self.index_workspace(
             f1 := self.file(
                 "f1.jsonnet",
                 'import "f2.libsonnet"',
@@ -206,17 +206,17 @@ class TestImportGraph(FakeWorkspaceTestCase):
         )
 
         self.provision(self.file("f2.libsonnet", f2.text))
-        graph.on_file_created(f2.path)
+        index.on_file_created(f2.path)
 
-        self.assertImports(graph, importer=f1, importees=[f2])
-        self.assertImports(graph, importer=f2, importees=[f1])
-        self.assertImportGraphInSync(graph)
+        self.assertImports(index, importer=f1, importees=[f2])
+        self.assertImports(index, importer=f2, importees=[f1])
+        self.assertImportIndexInSync(index)
 
     def test_file_created_shadows_jpath(self):
         local = self.file("app/lib.libsonnet", "2")
 
         with self.jpaths("vendor"):
-            graph = self.index_workspace(
+            index = self.index_workspace(
                 f1 := self.file(
                     "app/f1.jsonnet",
                     'import "lib.libsonnet"',
@@ -228,10 +228,10 @@ class TestImportGraph(FakeWorkspaceTestCase):
             )
 
             self.provision(self.file("app/lib.libsonnet", local.text))
-            graph.on_file_created(local.path)
+            index.on_file_created(local.path)
 
-            self.assertImports(graph, importer=f1, importees=[local])
-            self.assertImportGraphInSync(graph)
+            self.assertImports(index, importer=f1, importees=[local])
+            self.assertImportIndexInSync(index)
 
     def test_file_created_with_same_file_name(self):
         lib_util = self.file(
@@ -239,7 +239,7 @@ class TestImportGraph(FakeWorkspaceTestCase):
             "1",
         )
 
-        graph = self.index_workspace(
+        index = self.index_workspace(
             f1 := self.file(
                 "a/f1.jsonnet",
                 'import "util.libsonnet"',
@@ -255,12 +255,12 @@ class TestImportGraph(FakeWorkspaceTestCase):
         )
 
         self.provision(self.file("lib/util.libsonnet", lib_util.text))
-        graph.on_file_created(lib_util.path)
+        index.on_file_created(lib_util.path)
 
-        self.assertImports(graph, importer=f1, importees=[])
-        self.assertImports(graph, importer=f2, importees=[lib_util])
-        self.assertImports(graph, importer=f3, importees=[])
-        self.assertImportGraphInSync(graph)
+        self.assertImports(index, importer=f1, importees=[])
+        self.assertImports(index, importer=f2, importees=[lib_util])
+        self.assertImports(index, importer=f3, importees=[])
+        self.assertImportIndexInSync(index)
 
     def test_file_created_not_a_source(self):
         data = self.file(
@@ -268,7 +268,7 @@ class TestImportGraph(FakeWorkspaceTestCase):
             "{}",
         )
 
-        graph = self.index_workspace(
+        index = self.index_workspace(
             f := self.file(
                 "f1.jsonnet",
                 """\
@@ -280,16 +280,16 @@ class TestImportGraph(FakeWorkspaceTestCase):
         )
 
         self.provision(self.file("data.json", data.text), self.file("notes.txt"))
-        graph.on_file_created(data.path)
-        graph.on_file_created(self.root.joinpath("notes.txt"))
+        index.on_file_created(data.path)
+        index.on_file_created(self.root.joinpath("notes.txt"))
 
         # Only `import` makes edges, also for files that are not sources.
-        self.assertImports(graph, importer=f, importees=[data])
-        self.assertImportGraphInSync(graph)
+        self.assertImports(index, importer=f, importees=[data])
+        self.assertImportIndexInSync(index)
 
     def test_file_deleted_falls_back_to_jpath(self):
         with self.jpaths("vendor"):
-            graph = self.index_workspace(
+            index = self.index_workspace(
                 f1 := self.file(
                     "app/f1.jsonnet",
                     'import "lib.libsonnet"',
@@ -305,13 +305,13 @@ class TestImportGraph(FakeWorkspaceTestCase):
             )
 
             self.delete("app/lib.libsonnet")
-            graph.on_file_deleted(local.path)
+            index.on_file_deleted(local.path)
 
-            self.assertImports(graph, importer=f1, importees=[vendored])
-            self.assertImportGraphInSync(graph)
+            self.assertImports(index, importer=f1, importees=[vendored])
+            self.assertImportIndexInSync(index)
 
     def test_file_deleted_importee(self):
-        graph = self.index_workspace(
+        index = self.index_workspace(
             f1 := self.file(
                 "f1.jsonnet",
                 'import "./f2.libsonnet"',
@@ -323,20 +323,20 @@ class TestImportGraph(FakeWorkspaceTestCase):
         )
 
         self.delete("f2.libsonnet")
-        graph.on_file_deleted(f2.path)
+        index.on_file_deleted(f2.path)
 
-        self.assertImports(graph, importer=f1, importees=[])
-        self.assertImportGraphInSync(graph)
+        self.assertImports(index, importer=f1, importees=[])
+        self.assertImportIndexInSync(index)
 
         # The unresolved import resolves again when the file comes back.
         self.provision(self.file("f2.libsonnet", f2.text))
-        graph.on_file_created(f2.path)
+        index.on_file_created(f2.path)
 
-        self.assertImports(graph, importer=f1, importees=[f2])
-        self.assertImportGraphInSync(graph)
+        self.assertImports(index, importer=f1, importees=[f2])
+        self.assertImportIndexInSync(index)
 
     def test_file_deleted_importer(self):
-        graph = self.index_workspace(
+        index = self.index_workspace(
             f1 := self.file(
                 "f1.jsonnet",
                 '[import "f2.libsonnet", {]',
@@ -348,14 +348,14 @@ class TestImportGraph(FakeWorkspaceTestCase):
         )
 
         self.delete("f1.jsonnet")
-        graph.on_file_deleted(f1.path)
+        index.on_file_deleted(f1.path)
 
-        self.assertImports(graph, importer=f1, importees=[])
-        self.assertImportGraphInSync(graph)
+        self.assertImports(index, importer=f1, importees=[])
+        self.assertImportIndexInSync(index)
 
     def test_pretty(self):
         with self.jpaths("."):
-            graph = self.index_workspace(
+            index = self.index_workspace(
                 self.file(
                     "lib/f2.libsonnet",
                     "1",
@@ -371,7 +371,7 @@ class TestImportGraph(FakeWorkspaceTestCase):
             )
 
             self.assertEqual(
-                graph.pretty,
+                index.pretty,
                 dedent(
                     """\
                     imports:
@@ -389,8 +389,8 @@ class TestImportGraph(FakeWorkspaceTestCase):
             )
 
             self.assertEqual(
-                repr(graph),
-                f"ImportGraph(root={str(self.root)!r}, 1 edges)",
+                repr(index),
+                f"ImportIndex(root={str(self.root)!r}, 1 edges)",
             )
 
     def test_build_observer(self):
@@ -403,7 +403,7 @@ class TestImportGraph(FakeWorkspaceTestCase):
         )
 
         observer = RecordingObserver()
-        ImportGraph.build(self.root, self.sources_config, observer=observer)
+        ImportIndex.build(self.root, self.sources_config, observer=observer)
 
         self.assertEqual(
             observer.calls,

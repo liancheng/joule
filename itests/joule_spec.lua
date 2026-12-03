@@ -172,14 +172,14 @@ describe("joule", function()
     assert.are.same({
       { kind = "begin", title = "Discovering Jsonnet sources: " .. folder },
       { kind = "end", title = "Discovering Jsonnet sources: " .. folder },
-      { kind = "begin", title = "Building import graph: " .. folder, percentage = 0 },
+      { kind = "begin", title = "Building import index: " .. folder, percentage = 0 },
       {
         kind = "report",
-        title = "Building import graph: " .. folder,
+        title = "Building import index: " .. folder,
         percentage = 100,
         message = "1/1 files",
       },
-      { kind = "end", title = "Building import graph: " .. folder },
+      { kind = "end", title = "Building import index: " .. folder },
     }, values)
   end)
 end)

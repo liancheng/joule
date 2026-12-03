@@ -5,18 +5,18 @@ from pathlib import Path
 import lsprotocol.types as L
 
 from joule.analysis.documents import DocumentStore
-from joule.analysis.imports import ImportGraph
+from joule.analysis.imports import ImportIndex
 from joule.maybe import maybe, optional
 from joule.syntax import trees as T
 
 
 class DefinitionProvider:
     store: DocumentStore
-    graph: ImportGraph
+    index: ImportIndex
 
-    def __init__(self, store: DocumentStore, graph: ImportGraph):
+    def __init__(self, store: DocumentStore, index: ImportIndex):
         self.store = store
-        self.graph = graph
+        self.index = index
 
     def serve(self, doc: T.Document, pos: L.Position) -> list[L.Location]:
         return [
@@ -63,7 +63,7 @@ class DefinitionProvider:
             for importer_doc in maybe(node.ancestor(T.Document))
             for importer_uri in maybe(importer_doc.uri)
             for importee_path in maybe(
-                self.graph.resolver().resolve(
+                self.index.resolver().resolve(
                     importer=Path.from_uri(importer_uri),
                     importee=node.importee.value,
                 )
