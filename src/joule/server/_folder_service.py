@@ -52,24 +52,24 @@ class FolderService:
 
         try:
             build = ImportIndex.build_in_parallel
-            index = await A.to_thread(
+            self.index = await A.to_thread(
                 build,
                 self.root,
                 self._config.sources,
                 observer=progress,
             )
+
+            # The build can already see some of these changes. The events are
+            # idempotent, so it is safe to apply them again.
+            for event in self._pending_events:
+                self.on_file_event(event)
+
+            self._pending_events.clear()
         finally:
+            # End the progress only after the index is complete. A client that sees
+            # the end of the progress can then use the index at once.
             if progress is not None:
                 await progress.finish()
-
-        self.index = index
-
-        # The build can already see some of these changes. The events are idempotent,
-        # so it is safe to apply them again.
-        for event in self._pending_events:
-            self.on_file_event(event)
-
-        self._pending_events.clear()
 
     async def _start_progress(self) -> FolderProgress | None:
         if self._sender is None:
