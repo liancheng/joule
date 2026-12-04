@@ -1,3 +1,3 @@
 #!/bin/sh
 
-uv run --frozen pytest "$@"
+uv run --frozen pytest tests itests "$@"

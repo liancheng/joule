@@ -136,8 +136,7 @@ async def definition(ls: JouleLanguageServer, params: L.DefinitionParams):
         for doc in maybe(analyze_document(doc.uri, doc.source))
         for service in maybe(ls.find_service(uri))
         for index in maybe(service.index)
-        if (provider := DefinitionProvider(store, index)) is not None
-        for location in provider.serve(doc, params.position)
+        for location in DefinitionProvider(store, index).serve(doc, params.position)
     ]
 
 

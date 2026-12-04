@@ -22,6 +22,10 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       # Source discovery runs `fd`. Ubuntu installs it as `fdfind`.
       - run: sudo apt-get install --yes fd-find
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: stable
       - run: uv sync --frozen
       - run: ./test.sh
 
