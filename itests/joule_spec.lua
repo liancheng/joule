@@ -26,11 +26,12 @@ describe("joule", function()
   local workspace
 
   ---@param name string
-  ---@param lines string[]
+  ---@param content string
   ---@return vim.lsp.Client
-  local function open(name, lines)
+  local function open(name, content)
     local path = workspace .. "/" .. name
-    vim.fn.writefile(lines, path)
+    local text = vim.text.indent(0, content)
+    vim.fn.writefile(vim.split(text, "\n"), path)
     vim.cmd.edit(path)
 
     local client
@@ -70,7 +71,7 @@ describe("joule", function()
   end)
 
   it("attaches to a Jsonnet file", function()
-    local client = open("main.jsonnet", { "{ a: 1 }" })
+    local client = open("main.jsonnet", "{ a: 1 }")
 
     assert.are.equal("jsonnet", vim.bo.filetype)
     assert.are.equal(workspace, client.root_dir)
@@ -78,10 +79,13 @@ describe("joule", function()
   end)
 
   it("serves document symbols", function()
-    local client = open("main.jsonnet", {
-      "local x = 1;",
-      "{ a: x }",
-    })
+    local client = open(
+      "main.jsonnet",
+      [[
+      local x = 1;
+      { a: x }
+      ]]
+    )
 
     local response = client:request_sync("textDocument/documentSymbol", {
       textDocument = vim.lsp.util.make_text_document_params(0),
@@ -106,13 +110,16 @@ describe("joule", function()
   end)
 
   it("serves folding ranges", function()
-    local client = open("main.jsonnet", {
-      "{",
-      "  a: [",
-      "    1,",
-      "  ],",
-      "}",
-    })
+    local client = open(
+      "main.jsonnet",
+      [[
+      {
+        a: [
+          1,
+        ],
+      }
+      ]]
+    )
 
     local response = client:request_sync("textDocument/foldingRange", {
       textDocument = vim.lsp.util.make_text_document_params(0),
@@ -137,7 +144,7 @@ describe("joule", function()
   end)
 
   it("reports the progress of the workspace load", function()
-    local client = open("main.jsonnet", { "{ a: 1 }" })
+    local client = open("main.jsonnet", "{ a: 1 }")
     -- Neovim names the workspace folder with its root path.
     local folder = workspace
 
