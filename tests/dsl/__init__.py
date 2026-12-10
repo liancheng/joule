@@ -3,7 +3,7 @@ import dataclasses as D
 import functools
 from abc import ABC, abstractmethod
 from functools import cached_property
-from itertools import accumulate, chain
+from itertools import accumulate
 from pathlib import Path
 from textwrap import dedent
 
@@ -165,7 +165,7 @@ class FakeDocument(Provisionable):
         # the last end with a newline. Adding an EOF "\0" helps simplify computing the
         # line offsets array.
         lines = (self.text + "\0").splitlines(keepends=True)
-        return list(accumulate(chain([0], map(len, lines))))
+        return list(accumulate([0, *map(len, lines)]))
 
     @cached_property
     def document(self) -> T.Document:

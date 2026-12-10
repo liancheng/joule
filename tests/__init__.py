@@ -6,13 +6,16 @@ from pathlib import Path
 from typing import cast, override
 from urllib.parse import urlparse
 
+import lsprotocol.types as L
 import ocdiff
 
 from joule.analysis.documents import DocumentStore
 from joule.analysis.imports import ImportIndex
 from joule.config import SourcesConfig
+from joule.features import DefinitionProvider
 from joule.syntax.trees import Tree
 from tests.dsl import (
+    Caret,
     Dir,
     FakeDocument,
     File,
@@ -65,6 +68,19 @@ class FakeDocumentStore(DocumentStore):
             return path.read_text()
         except OSError:
             return None
+
+
+class FakeWorkspace:
+    store: DocumentStore
+    index: ImportIndex
+
+    def __init__(self, store: DocumentStore, index: ImportIndex):
+        self.store = store
+        self.index = index
+
+    def definitions(self, caret: Caret) -> list[L.Location]:
+        provider = DefinitionProvider(self.store, self.index)
+        return provider.serve(caret.document, caret.point.to_position())
 
 
 class FakeWorkspaceTestCase(TreeTestCase):
@@ -190,3 +206,6 @@ class FakeWorkspaceTestCase(TreeTestCase):
     def index_workspace(self, *entries: Provisionable) -> ImportIndex:
         self.provision(*entries)
         return self._build_import_index()
+
+    def fake_workspace(self, *entries: Provisionable) -> FakeWorkspace:
+        return FakeWorkspace(self.store, self.index_workspace(*entries))
