@@ -196,7 +196,7 @@ class ImportIndex:
             mapper = functools.partial(executor.map, chunksize=batch_size)
             return cls._build(root, config, mapper, observer)
 
-    def imports_of(self, path: Path) -> AbstractSet[Path]:
+    def importees_of(self, path: Path) -> AbstractSet[Path]:
         return self._imports.get(path, frozenset())
 
     def importers_of(self, path: Path) -> AbstractSet[Path]:

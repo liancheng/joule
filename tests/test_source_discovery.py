@@ -15,17 +15,17 @@ class TestSourceDiscovery(FakeWorkspaceTestCase):
             if not path.is_dir()
         ]
 
-        obtained = {
+        obtained = [
             path.relative_to(self.root) for path in files if index.is_source(path)
-        }
+        ]
 
-        discovered = {
+        discovered = [
             path.relative_to(self.root)
             for path in discover_sources(self.sources_config, self.root)
-        }
+        ]
 
-        self.assertSetEqual(obtained, set(map(Path, expected)))
-        self.assertSetEqual(obtained, discovered)
+        self.assertCountEqual(obtained, map(Path, expected))
+        self.assertCountEqual(obtained, discovered)
 
     def test_case_insensitive(self):
         self.assertSourcesDiscovered(

@@ -125,13 +125,13 @@ class FakeWorkspaceTestCase(TreeTestCase):
         __tracebackhide__ = True
 
         self.assertSetEqual(
-            index.imports_of(importer.path),
+            index.importees_of(importer.path),
             {importee.path for importee in importees},
         )
 
         for importee in importees:
             self.assertIn(importer.path, index.importers_of(importee.path))
-            self.assertIn(importee.path, index.imports_of(importer.path))
+            self.assertIn(importee.path, index.importees_of(importer.path))
 
     def _build_import_index(self) -> ImportIndex:
         return ImportIndex.build(self.root, self.sources_config)
