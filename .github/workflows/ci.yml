@@ -21,7 +21,10 @@ jobs:
           submodules: true
       - uses: astral-sh/setup-uv@v7
       # Source discovery runs `fd`. Ubuntu installs it as `fdfind`.
-      - run: sudo apt-get install --yes fd-find
+      - uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          packages: fd-find
+          version: 1.0
       - uses: rhysd/action-setup-vim@v1
         with:
           neovim: true
@@ -38,7 +41,10 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       # lazy.nvim builds Lua 5.1 with hererocks to install busted. The build of Lua
       # needs the readline headers.
-      - run: sudo apt-get install --yes fd-find libreadline-dev
+      - uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          packages: fd-find libreadline-dev
+          version: 1.0
       # The itests use `vim.lsp.config`, which needs Neovim 0.11 or later.
       - uses: rhysd/action-setup-vim@v1
         with:
