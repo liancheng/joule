@@ -177,6 +177,11 @@ class Span:
             L.Position(end_line, end_column),
         )
 
+    def to_folding_range(self) -> L.FoldingRange:
+        start_line, start_column = Point.unpack(self.packed_start)
+        end_line, end_column = Point.unpack(self.packed_end)
+        return L.FoldingRange(start_line, end_line, start_column, end_column)
+
     def to_location(self, uri: str) -> L.Location:
         return L.Location(uri, self.to_range())
 

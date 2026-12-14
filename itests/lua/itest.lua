@@ -25,7 +25,7 @@ function M.setup(cmd)
   })
 
   vim.lsp.config("joule", {
-    cmd = cmd,
+    cmd = { cmd, "serve" },
     filetypes = { "jsonnet" },
     root_markers = { ".git" },
   })
@@ -33,20 +33,18 @@ function M.setup(cmd)
   vim.lsp.enable("joule")
 end
 
----@param bufnr integer
 ---@return vim.lsp.Client?
-local function client_of(bufnr)
-  return vim.lsp.get_clients({ bufnr = bufnr, name = "joule" })[1]
+local function get_client()
+  return vim.lsp.get_clients({ name = "joule" })[1]
 end
 
 --- Waits until Joule attached to the buffer and completed its initialization.
 ---
----@param bufnr integer
 ---@param timeout integer In milliseconds.
 ---@return boolean
-function M.wait_attached(bufnr, timeout)
+function M.wait_attached(timeout)
   return vim.wait(timeout, function()
-    local client = client_of(bufnr)
+    local client = get_client()
     return client ~= nil and client.initialized == true
   end, 50)
 end
@@ -73,14 +71,13 @@ end
 ---
 --- An error response or a timeout raises an error.
 ---
----@param bufnr integer
 ---@param method string
 ---@param params table
 ---@param timeout integer In milliseconds.
 ---@return any
-function M.request(bufnr, method, params, timeout)
-  local client = assert(client_of(bufnr), "Joule is not attached")
-  local response, err = client:request_sync(method, params, timeout, bufnr)
+function M.request(method, params, timeout)
+  local client = assert(get_client(), "Joule is not attached")
+  local response, err = client:request_sync(method, params, timeout)
 
   if response == nil then
     error(err)

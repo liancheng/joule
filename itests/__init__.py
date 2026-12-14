@@ -1,103 +1,73 @@
 import os
 import sys
-from contextlib import contextmanager, suppress
+from contextlib import suppress
 from pathlib import Path
-from textwrap import dedent
-from typing import Any, override
+from typing import Any, TypeVar, override
 from unittest import mock
 
-import lsprotocol.types as L
-import neovim as V
-from lsprotocol import converters
+import pynvim as V
+from lsprotocol.converters import get_converter
 
 from tests import FakeWorkspaceTestCase
-from tests.dsl import FakeDocument
+from tests.dsl import Provisionable
 
 # The time that a test waits for Joule, in milliseconds.
 TIMEOUT_MS = 20_000
 
+T = TypeVar("T")
+
 
 class NeovimTestCase(FakeWorkspaceTestCase):
     nvim: V.Nvim
+    itest: V.api.nvim.LuaFuncs
 
     @override
     def setUp(self):
         super().setUp()
 
-        with self._ephermeral_nvim_home():
-            self.nvim = V.attach(
-                session_type="child",
-                argv=["nvim", "--embed", "--headless", "--clean", "-n", "-i", "NONE"],
-            )
-
-        # Use the `joule` script of the virtual environment that runs the tests.
-        joule_exec = Path(sys.executable).with_name("joule")
-        self.nvim.exec_lua(
-            dedent(
-                """\
-                vim.opt.runtimepath:prepend(...)
-                joule_itest = require("joule_itest")
-                """
-            ),
-            Path(__file__).with_name("nvim").as_posix(),
-        )
-        self.nvim.lua.joule_itest.setup([joule_exec.as_posix(), "serve"])
-
-        self.addCleanup(self.stop_nvim)
-
-    @contextmanager
-    def _ephermeral_nvim_home(self):
+        # Sets up an ephemeral Neovim home.
         home = self.sandbox_root.joinpath(".nvim")
         env = {
             f"XDG_{name}_HOME": home.joinpath(name.lower()).as_posix()
             for name in ("CONFIG", "DATA", "STATE", "CACHE")
         }
 
+        # Launches a headless Neovim instance with `itest.lua` loaded as `itest`.
         with mock.patch.dict(os.environ, env):
-            yield
+            runtimepath = Path(__file__).parent.as_posix()
+            nvim_argv = ["nvim", "--embed", "--headless", "--clean", "-n", "-i", "NONE"]
+            nvim_argv.extend(["-c", f"set runtimepath^={runtimepath}"])
+            nvim_argv.extend(["-c", "lua itest = require('itest')"])
 
-    def stop_nvim(self):
-        # `pynvim.Nvim.quit()` sends `qa!` to Neovim running as a subprocess. This
-        # causes an `EOFError` due to the broken pipe.
-        with suppress(EOFError):
-            self.nvim.quit()
+            self.nvim = V.attach(session_type="child", argv=nvim_argv)
+            self.itest = self.nvim.lua.itest
 
-        self.nvim.close()
+            joule_bin = Path(sys.executable).with_name("joule").as_posix()
+            self.itest.setup(joule_bin)
 
-    def edit(self, doc: FakeDocument) -> int:
-        """Opens `doc`, and waits until Joule attached and indexed the workspace."""
-        __tracebackhide__ = True
+        def stop():
+            # Ignores the `EOFError` caused by the broken pipe when the child `nvim` quits.
+            with suppress(EOFError):
+                self.nvim.quit()
+            self.nvim.close()
 
-        self.nvim.command(f"edit {doc.path.as_posix()}")
-        bufnr = self.nvim.current.buffer.number
+        self.addCleanup(stop)
 
-        attached = self.nvim.lua.joule_itest.wait_attached(bufnr, TIMEOUT_MS)
-        self.assertTrue(attached, f"Joule did not attach to {doc.path.name}")
+    def request(self, method: str, params: Any, result_type: type[T], default: T) -> T:
+        conv = get_converter()
+        result = self.itest.request(method, conv.unstructure(params), TIMEOUT_MS)
+        return conv.structure(result or default, result_type)
 
-        indexed = self.nvim.lua.joule_itest.wait_indexed(TIMEOUT_MS)
+    def index_workspace(self, *entries: Provisionable):
+        # Provisions a fake workspace root marker.
+        self.provision(self.dir(".git/"), *entries)
+
+        self.nvim.command(f"cd {self.root}")
+        self.nvim.command("enew")
+        self.nvim.command("set filetype=jsonnet")
+
+        attached = self.itest.wait_attached(TIMEOUT_MS)
+        self.assertTrue(attached, "Joule did not attach.")
+
+        indexed = self.itest.wait_indexed(TIMEOUT_MS)
         self.assertTrue(indexed, f"Joule did not index {self.root}")
-
-        return bufnr
-
-    def request(self, nvim: V.Nvim, bufnr: int, method: str, params: Any) -> Any:
-        """Sends an LSP request through the client of Neovim, and returns the result.
-
-        An error response or a timeout raises `pynvim.NvimError`.
-        """
-        converter = converters.get_converter()
-        return nvim.lua.joule_itest.request(
-            bufnr, method, converter.unstructure(params), TIMEOUT_MS
-        )
-
-    def definition(
-        self,
-        bufnr: int,
-        doc: FakeDocument,
-        at: L.Position,
-    ) -> list[L.Location]:
-        params = L.TextDocumentPositionParams(L.TextDocumentIdentifier(doc.uri), at)
-        result = self.request(self.nvim, bufnr, L.TEXT_DOCUMENT_DEFINITION, params)
-        locations = converters.get_converter().structure(result or [], list[L.Location])
-
-        # Neovim and Joule can encode the same file URI differently.
-        return [L.Location(Path.from_uri(x.uri).as_uri(), x.range) for x in locations]

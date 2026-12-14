@@ -26,6 +26,10 @@ from tests.dsl import (
 
 class TreeTestCase(unittest.TestCase):
     @override
+    def setUp(self):
+        self.maxDiff = None
+
+    @override
     def assertEqual(self, first, second, msg=None):
         if isinstance(first, Tree) and isinstance(second, Tree):
             if first != second:
@@ -91,6 +95,8 @@ class FakeWorkspaceTestCase(TreeTestCase):
 
     @override
     def setUp(self):
+        super().setUp()
+
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.sandbox_root = Path(tmp.name).resolve()

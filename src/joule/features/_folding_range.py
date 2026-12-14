@@ -18,14 +18,7 @@ class FoldingRangeProvider(Visitor):
 
     def _add_folding_range(self, span: T.Span):
         if span.start.line != span.end.line:
-            self.folding_ranges.append(
-                L.FoldingRange(
-                    start_line=span.start.line,
-                    start_character=span.start.column,
-                    end_line=span.end.line,
-                    end_character=span.end.column,
-                )
-            )
+            self.folding_ranges.append(span.to_folding_range())
 
     @override
     def visit_array(self, t: T.Array):

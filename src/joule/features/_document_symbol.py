@@ -4,7 +4,6 @@ from typing import override
 
 import lsprotocol.types as L
 
-from joule.maybe import maybe
 from joule.syntax import trees as T
 from joule.syntax.visitor import Visitor
 
@@ -34,9 +33,8 @@ class DocumentSymbolProvider(Visitor):
 
     def _add_symbol(self, symbol: L.DocumentSymbol):
         parent = self.breadcrumb[-1]
-        children = [child for children in maybe(parent.children) for child in children]
-        children.append(symbol)
-        parent.children = children
+        children = parent.children or []
+        parent.children = [*children, symbol]
 
     @contextmanager
     def _activate(self, symbol: L.DocumentSymbol):
