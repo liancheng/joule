@@ -36,7 +36,7 @@ class TestFolderService(FakeWorkspaceTestCase):
         # The build also sees the changes. Then the service applies the queued events
         # again.
         self.assertFalse(service.ready)
-        A.run(service.start())
+        A.run(service.start(parallel=False))
 
         index = self.assertIsDefined(service.index)
         self.assertImports(index, importer=f3, importees=[f1])
@@ -51,7 +51,7 @@ class TestFolderService(FakeWorkspaceTestCase):
         )
 
         service = self.folder_service("link")
-        A.run(service.start())
+        A.run(service.start(parallel=False))
 
         self.provision(self.file("real/f1.jsonnet", 'import "f2.libsonnet"'))
         self.send(service, L.FileChangeType.Changed, "link/f1.jsonnet")
@@ -70,7 +70,7 @@ class TestFolderService(FakeWorkspaceTestCase):
         )
 
         service = self.folder_service("link")
-        A.run(service.start())
+        A.run(service.start(parallel=False))
 
         self.provision(self.file("real/f1.jsonnet", 'import "f2.libsonnet"'))
         self.send(service, L.FileChangeType.Changed, "real/f1.jsonnet")
@@ -143,7 +143,7 @@ class TestFolderServiceProgress(FakeWorkspaceTestCase):
         self.provision(self.file("f1.jsonnet"))
 
         sender = FakeProgressSender()
-        A.run(self.progress_service(sender).start())
+        A.run(self.progress_service(sender).start(parallel=False))
 
         discovery, _ = self.tokens()
         self.assertEqual(sender.kinds(discovery), ["create", "begin", "end"])

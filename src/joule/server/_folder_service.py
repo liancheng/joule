@@ -47,11 +47,11 @@ class FolderService:
         """The resolved absolute root path of this workspace folder."""
         return self.opened_root.resolve()
 
-    async def start(self) -> None:
+    async def start(self, parallel: bool = True) -> None:
         progress = await self._start_progress()
 
         try:
-            build = ImportIndex.build_in_parallel
+            build = ImportIndex.build_in_parallel if parallel else ImportIndex.build
             self.index = await A.to_thread(
                 build,
                 self.root,
