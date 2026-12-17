@@ -51,3 +51,6 @@ filterwarnings = [
     "ignore:int argument support is deprecated",
     "ignore:'asyncio.iscoroutinefunction' is deprecated",
 ]
+
+[tool.ty.src]
+exclude = ["vendor"]
