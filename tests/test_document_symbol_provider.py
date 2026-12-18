@@ -4,37 +4,15 @@ import lsprotocol.types as L
 from lsprotocol.types import SymbolKind as K
 
 from joule.features import DocumentSymbolProvider
-from joule.syntax import trees as T
 from tests import FakeDocumentTestCase
 from tests.dsl import FakeDocument
 
 
-def symbols_in(doc: FakeDocument) -> Sequence[L.DocumentSymbol]:
+def symbols(doc: FakeDocument) -> Sequence[L.DocumentSymbol]:
     return DocumentSymbolProvider().serve(doc.document)
 
 
 class TestDocumentSymbolProvider(FakeDocumentTestCase):
-    def symbol(
-        self,
-        name: str,
-        kind: L.SymbolKind,
-        span: T.Span,
-        selection_span: T.Span | None = None,
-        children: list[L.DocumentSymbol] | None = None,
-    ) -> L.DocumentSymbol:
-        if selection_span is None:
-            selection_span = span
-
-        self.assertTrue(span.contains(selection_span))
-
-        return L.DocumentSymbol(
-            name=name,
-            kind=kind,
-            range=span.to_range(),
-            selection_range=selection_span.to_range(),
-            children=children,
-        )
-
     def test_local(self):
         t = self.fake_document(
             """\
@@ -43,10 +21,21 @@ class TestDocumentSymbolProvider(FakeDocumentTestCase):
             """
         )
 
-        x = self.symbol("x", K.Variable, t.at(1, 2), t.at(1))
-        y = self.symbol("y", K.Variable, t.at(3, 4), t.at(3))
+        x = L.DocumentSymbol(
+            "x",
+            K.Variable,
+            range=t.at(1, 2).to_range(),
+            selection_range=t.at(1).to_range(),
+        )
 
-        self.assertEqual(symbols_in(t), [x, y])
+        y = L.DocumentSymbol(
+            "y",
+            K.Variable,
+            range=t.at(3, 4).to_range(),
+            selection_range=t.at(3).to_range(),
+        )
+
+        self.assertEqual(symbols(t), [x, y])
 
     def test_nested_local(self):
         t = self.fake_document(
@@ -56,10 +45,21 @@ class TestDocumentSymbolProvider(FakeDocumentTestCase):
             """
         )
 
-        x = self.symbol("x", K.Variable, t.at(1, 2), t.at(1))
-        y = self.symbol("y", K.Variable, t.at(3, 4), t.at(3))
+        x = L.DocumentSymbol(
+            "x",
+            K.Variable,
+            range=t.at(1, 2).to_range(),
+            selection_range=t.at(1).to_range(),
+        )
 
-        self.assertEqual(symbols_in(t), [x, y])
+        y = L.DocumentSymbol(
+            "y",
+            K.Variable,
+            range=t.at(3, 4).to_range(),
+            selection_range=t.at(3).to_range(),
+        )
+
+        self.assertEqual(symbols(t), [x, y])
 
     def test_local_fn(self):
         t = self.fake_document(
@@ -69,11 +69,29 @@ class TestDocumentSymbolProvider(FakeDocumentTestCase):
             """
         )
 
-        p = self.symbol("p", K.Variable, t.at(2), t.at(2))
-        q = self.symbol("q", K.Variable, t.at(3, 4), t.at(3))
-        func = self.symbol("func", K.Function, t.at(1, 5), t.at(1), children=[p, q])
+        p = L.DocumentSymbol(
+            "p",
+            K.Variable,
+            range=t.at(2).to_range(),
+            selection_range=t.at(2).to_range(),
+        )
 
-        self.assertEqual(symbols_in(t), [func])
+        q = L.DocumentSymbol(
+            "q",
+            K.Variable,
+            range=t.at(3, 4).to_range(),
+            selection_range=t.at(3).to_range(),
+        )
+
+        func = L.DocumentSymbol(
+            "func",
+            K.Function,
+            range=t.at(1, 5).to_range(),
+            selection_range=t.at(1).to_range(),
+            children=[p, q],
+        )
+
+        self.assertEqual(symbols(t), [func])
 
     def test_object_fields(self):
         t = self.fake_document(
@@ -83,8 +101,26 @@ class TestDocumentSymbolProvider(FakeDocumentTestCase):
             """
         )
 
-        b = self.symbol("b", K.Field, t.at(2, 3), t.at(2))
-        c = self.symbol("c", K.Field, t.at(4, 5), t.at(4))
-        a = self.symbol("a", K.Field, t.at(1, 6), t.at(1), children=[b, c])
+        b = L.DocumentSymbol(
+            "b",
+            K.Field,
+            range=t.at(2, 3).to_range(),
+            selection_range=t.at(2).to_range(),
+        )
 
-        self.assertEqual(symbols_in(t), [a])
+        c = L.DocumentSymbol(
+            "c",
+            K.Field,
+            range=t.at(4, 5).to_range(),
+            selection_range=t.at(4).to_range(),
+        )
+
+        a = L.DocumentSymbol(
+            "a",
+            K.Field,
+            range=t.at(1, 6).to_range(),
+            selection_range=t.at(1).to_range(),
+            children=[b, c],
+        )
+
+        self.assertEqual(symbols(t), [a])

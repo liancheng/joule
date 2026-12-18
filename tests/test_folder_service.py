@@ -8,6 +8,7 @@ import lsprotocol.types as L
 from joule.analysis.imports import BuildObserver, ImportIndex
 from joule.config import Config, SourcesConfig
 from joule.server import FolderService
+from joule.server._progress import ProgressSender
 from tests import FakeWorkspaceTestCase
 
 
@@ -82,7 +83,7 @@ class TestFolderService(FakeWorkspaceTestCase):
             self.assertImportIndexInSync(index)
 
 
-class FakeProgressSender:
+class FakeProgressSender(ProgressSender):
     # Each call is (method, token, value). The value of `create_async` is `None`.
     calls: list[tuple[str, str, object]]
 

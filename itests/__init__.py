@@ -66,8 +66,12 @@ class NeovimTestCase(FakeWorkspaceTestCase):
         self.nvim.command("enew")
         self.nvim.command("set filetype=jsonnet")
 
-        attached = self.itest.wait_attached(TIMEOUT_MS)
-        self.assertTrue(attached, "Joule did not attach.")
+        self.assertTrue(
+            self.itest.wait_attached(TIMEOUT_MS),
+            "Joule did not attach.",
+        )
 
-        indexed = self.itest.wait_indexed(TIMEOUT_MS)
-        self.assertTrue(indexed, f"Joule did not index {self.root}")
+        self.assertTrue(
+            self.itest.wait_indexed(TIMEOUT_MS),
+            f"Joule did not index {self.root}",
+        )
