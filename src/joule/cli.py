@@ -4,10 +4,19 @@ from textwrap import dedent
 from typing import Annotated
 
 import typer
+from rich.console import Console
+from rich.progress import (
+    BarColumn,
+    MofNCompleteColumn,
+    Progress,
+    SpinnerColumn,
+    TaskID,
+    TextColumn,
+    TimeElapsedColumn,
+)
 from typer import Typer
 
-from joule.analysis.imports import ImportIndex
-from joule.analysis.sources import discover_sources
+from joule.analysis.imports import BuildObserver, ImportIndex
 from joule.config import SourcesConfig
 from joule.server import server
 
@@ -17,6 +26,47 @@ app = Typer(
 )
 
 DEFAULT_EXTENSIONS = ["jsonnet", "libsonnet", "jsonnet.TEMPLATE"]
+
+
+class BenchmarkProgress(BuildObserver):
+    _progress: Progress
+    _discovery: TaskID
+    _collection: TaskID
+
+    sources: int
+    discovered: float | None
+
+    def __init__(self, progress: Progress):
+        self._progress = progress
+        self.sources = 0
+        self.discovered = None
+        self._discovery = progress.add_task("Discovering sources", total=None)
+        self._collection = progress.add_task(
+            "Collecting imports", total=None, start=False, visible=False
+        )
+
+    def on_discovery_done(self, sources: int) -> None:
+        self.discovered = time.perf_counter()
+        self.sources = sources
+        self._progress.update(self._discovery, total=sources, completed=sources)
+        self._progress.update(self._collection, total=sources, visible=True)
+        self._progress.start_task(self._collection)
+
+    def on_source_collected(self, done: int, total: int) -> None:
+        self._progress.update(self._collection, completed=done, total=total)
+
+
+def benchmark_progress() -> Progress:
+    return Progress(
+        SpinnerColumn(finished_text="[green]✓[/]"),
+        TextColumn("[progress.description]{task.description}"),
+        BarColumn(),
+        MofNCompleteColumn(),
+        TimeElapsedColumn(),
+        # Keeps stdout for the results.
+        console=Console(stderr=True),
+        transient=True,
+    )
 
 
 @app.command()
@@ -62,20 +112,20 @@ def benchmark(
         exclude=[] if exclude is None else exclude,
     )
 
-    start = time.perf_counter()
-    sources = discover_sources(config, root)
-    discovered = time.perf_counter()
+    with benchmark_progress() as progress:
+        observer = BenchmarkProgress(progress)
+        start = time.perf_counter()
+        index = ImportIndex.build_in_parallel(root, config, observer=observer)
+        built = time.perf_counter()
 
-    # The build runs the discovery again.
-    index = ImportIndex.build_in_parallel(root, config)
-    built = time.perf_counter()
-    edges = len(index)
+    assert observer.discovered is not None
 
     typer.echo(
         dedent(
             f"""\
-            Discovered {len(sources)} source(s) in {discovered - start:.3f}s
-            Built the import index ({edges} import edge(s)), including the discovery, in {built - discovered:.3f}s
+            Discovered {observer.sources} source(s) in {observer.discovered - start:.3f}s
+            Collected {len(index)} import edge(s) in {built - observer.discovered:.3f}s
+            Built the import index in {built - start:.3f}s
             """
         )
     )
