@@ -12,8 +12,9 @@ from joule.features import (
     FoldingRangeProvider,
     ReferencesProvider,
 )
-from joule.maybe import maybe
+from joule.maybe import maybe, optional
 from joule.server import WorkspaceDocumentStore
+from joule.server._progress import NoopProgressReporter, ProgressReporter
 from joule.workspace import analyze_document
 
 from ._folder_service import FolderService
@@ -61,10 +62,12 @@ async def load_config(ls: JouleLanguageServer) -> Config:
 async def initialized(ls: JouleLanguageServer, _: L.InitializedParams):
     config = await load_config(ls)
     folders: dict[str, L.WorkspaceFolder] = ls.workspace.folders
-    sender = ls.work_done_progress if supports_progress(ls) else None
+    reporter: ProgressReporter = (
+        ls.work_done_progress if supports_progress(ls) else NoopProgressReporter()
+    )
 
     ls.services = {
-        uri: FolderService(folder, config, sender) for uri, folder in folders.items()
+        uri: FolderService(folder, config, reporter) for uri, folder in folders.items()
     }
 
     # Watch the files before the build starts. Thus the services can queue the
@@ -77,15 +80,24 @@ async def initialized(ls: JouleLanguageServer, _: L.InitializedParams):
 
 def supports_progress(ls: LanguageServer) -> bool:
     return (
-        _ := ls.client_capabilities.window
-    ) is not None and _.work_done_progress is True
+        optional(
+            _
+            for _ in maybe(ls.client_capabilities.window)
+            for _ in maybe(_.work_done_progress)
+        )
+        or False
+    )
 
 
 async def watch_files(ls: LanguageServer):
     supported = (
-        (_ := ls.client_capabilities.workspace) is not None
-        and (_ := _.did_change_watched_files) is not None
-        and _.dynamic_registration is True
+        optional(
+            _
+            for _ in maybe(ls.client_capabilities.workspace)
+            for _ in maybe(_.did_change_watched_files)
+            for _ in maybe(_.dynamic_registration)
+        )
+        or False
     )
 
     if supported:

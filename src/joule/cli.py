@@ -10,13 +10,12 @@ from rich.progress import (
     MofNCompleteColumn,
     Progress,
     SpinnerColumn,
-    TaskID,
     TextColumn,
     TimeElapsedColumn,
 )
 from typer import Typer
 
-from joule.analysis.imports import BuildObserver, ImportIndex
+from joule.analysis.imports import ImportIndex
 from joule.config import SourcesConfig
 from joule.server import server
 
@@ -26,34 +25,6 @@ app = Typer(
 )
 
 DEFAULT_EXTENSIONS = ["jsonnet", "libsonnet", "jsonnet.TEMPLATE"]
-
-
-class BenchmarkProgress(BuildObserver):
-    _progress: Progress
-    _discovery: TaskID
-    _collection: TaskID
-
-    sources: int
-    discovered: float | None
-
-    def __init__(self, progress: Progress):
-        self._progress = progress
-        self.sources = 0
-        self.discovered = None
-        self._discovery = progress.add_task("Discovering sources", total=None)
-        self._collection = progress.add_task(
-            "Collecting imports", total=None, start=False, visible=False
-        )
-
-    def on_discovery_done(self, sources: int) -> None:
-        self.discovered = time.perf_counter()
-        self.sources = sources
-        self._progress.update(self._discovery, total=sources, completed=sources)
-        self._progress.update(self._collection, total=sources, visible=True)
-        self._progress.start_task(self._collection)
-
-    def on_source_collected(self, done: int, total: int) -> None:
-        self._progress.update(self._collection, completed=done, total=total)
 
 
 def benchmark_progress() -> Progress:
@@ -112,19 +83,30 @@ def benchmark(
         exclude=[] if exclude is None else exclude,
     )
 
-    with benchmark_progress() as progress:
-        observer = BenchmarkProgress(progress)
-        start = time.perf_counter()
-        index = ImportIndex.build_in_parallel(root, config, observer=observer)
-        built = time.perf_counter()
+    sources = 0
+    start = discovered = time.perf_counter()
 
-    assert observer.discovered is not None
+    with benchmark_progress() as progress:
+        task = progress.add_task("Discovering sources", total=None)
+
+        def on_progress(done: int, total: int) -> None:
+            nonlocal sources, discovered
+
+            if done == 0:
+                sources = total
+                discovered = time.perf_counter()
+                progress.update(task, description="Collecting imports")
+
+            progress.update(task, completed=done, total=total)
+
+        index = ImportIndex.build_in_parallel(root, config, on_progress=on_progress)
+        built = time.perf_counter()
 
     typer.echo(
         dedent(
             f"""\
-            Discovered {observer.sources} source(s) in {observer.discovered - start:.3f}s
-            Collected {len(index)} import edge(s) in {built - observer.discovered:.3f}s
+            Discovered {sources} source(s) in {discovered - start:.3f}s
+            Collected {len(index)} import edge(s) in {built - discovered:.3f}s
             Built the import index in {built - start:.3f}s
             """
         )

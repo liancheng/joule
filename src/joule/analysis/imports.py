@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterable
 from collections.abc import Set as AbstractSet
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Protocol, Self, override
+from typing import Self, override
 
 import tree_sitter as ts
 from gitignore_parser import parse_gitignore_str
@@ -18,9 +18,10 @@ from joule.maybe import maybe, optional
 from joule.syntax import trees as T
 
 __all__ = [
-    "BuildObserver",
     "ImportIndex",
     "ImportResolver",
+    "OnProgress",
+    "noop_progress",
 ]
 
 
@@ -124,15 +125,14 @@ class ImportResolver:
             return result
 
 
-class BuildObserver(Protocol):
-    """Receives the progress of an `ImportIndex` build.
+# Receives the progress of an `ImportIndex` build as `(done, total)` source counts. The
+# first call is `(0, total)`, when the discovery is done. The build makes the calls from
+# the thread that runs it.
+type OnProgress = Callable[[int, int], None]
 
-    The build calls the observer from the thread that runs the build.
-    """
 
-    def on_discovery_done(self, sources: int) -> None: ...
-
-    def on_source_collected(self, done: int, total: int) -> None: ...
+def noop_progress(done: int, total: int) -> None:
+    del done, total
 
 
 type ImporteesCollector = Callable[[Path], Importees]
@@ -177,9 +177,9 @@ class ImportIndex:
         root: Path,
         config: SourcesConfig,
         *,
-        observer: BuildObserver | None = None,
+        on_progress: OnProgress = noop_progress,
     ) -> Self:
-        return cls._build(root, config, map, observer)
+        return cls._build(root, config, map, on_progress)
 
     @classmethod
     def build_in_parallel(
@@ -188,13 +188,13 @@ class ImportIndex:
         config: SourcesConfig,
         *,
         batch_size: int = 256,
-        observer: BuildObserver | None = None,
+        on_progress: OnProgress = noop_progress,
     ) -> Self:
         parallelism = max(2, os.process_cpu_count() or 2)
 
         with ProcessPoolExecutor(max_workers=parallelism) as executor:
             mapper = functools.partial(executor.map, chunksize=batch_size)
-            return cls._build(root, config, mapper, observer)
+            return cls._build(root, config, mapper, on_progress)
 
     def importees_of(self, path: Path) -> AbstractSet[Path]:
         return self._imports.get(path, frozenset())
@@ -308,7 +308,7 @@ class ImportIndex:
         root: Path,
         config: SourcesConfig,
         mapper: ImporteesMapper,
-        observer: BuildObserver | None,
+        on_progress: OnProgress,
     ) -> Self:
         index = cls(root, config)
         sources = discover_sources(config, root)
@@ -316,16 +316,12 @@ class ImportIndex:
         resolver = index.resolver()
         collect_fn = functools.partial(collect_importees, resolver=resolver)
 
-        if observer is not None:
-            observer.on_discovery_done(total)
-
+        on_progress(0, total)
         results = zip(sources, mapper(collect_fn, sources))
 
         for done, (importer, importees) in enumerate(results, start=1):
             index._sync_imports(importer, importees)
-
-            if observer is not None:
-                observer.on_source_collected(done, total)
+            on_progress(done, total)
 
         return index
 

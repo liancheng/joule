@@ -1,13 +1,14 @@
 import asyncio as A
-from collections.abc import Callable
-from typing import Protocol, override
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from typing import Protocol
 
 import lsprotocol.types as L
 
-from joule.analysis.imports import BuildObserver
+from joule.analysis.imports import OnProgress
 
 
-class ProgressSender(Protocol):
+class ProgressReporter(Protocol):
     """Sends the work done progress messages to the LSP client.
 
     The `work_done_progress` attribute of a `pygls` server implements this protocol.
@@ -23,107 +24,64 @@ class ProgressSender(Protocol):
     def end(self, token: str, value: L.WorkDoneProgressEnd) -> None: ...
 
 
-class FolderProgress(BuildObserver):
-    """Reports the two phases of the load of one workspace folder.
+class NoopProgressReporter(ProgressReporter):
+    async def create_async(self, token: str) -> object:
+        pass
 
-    The build calls the observer methods in its own thread. Each method passes the
-    message to the event loop, which owns the sender.
+    def begin(self, token: str, value: L.WorkDoneProgressBegin) -> None:
+        pass
 
-    The client gets an `end` for each token that `start` created, even if the build
-    fails. A token that did not begin also gets an `end`.
+    def report(self, token: str, value: L.WorkDoneProgressReport) -> None:
+        pass
+
+    def end(self, token: str, value: L.WorkDoneProgressEnd) -> None:
+        pass
+
+
+@asynccontextmanager
+async def folder_progress(
+    reporter: ProgressReporter,
+    folder: L.WorkspaceFolder,
+) -> AsyncGenerator[OnProgress]:
+    """Shows the progress of the load of one workspace folder.
+
+    Yields the callback for the build. The build can call it from another thread. If
+    `reporter` is `None`, the callback does nothing.
     """
+    loop = A.get_running_loop()
+    token = f"joule/import-index/{folder.uri}"
+    last_percentage: int | None = None
 
-    _loop: A.AbstractEventLoop
-    _sender: ProgressSender
-    _name: str
-    _discovery_token: str
-    _index_token: str
+    def on_progress(done: int, total: int) -> None:
+        nonlocal last_percentage
+        percentage = done * 100 // total if total > 0 else 100
 
-    # The tokens that the client created and that did not end yet. Only the event
-    # loop uses it.
-    _open: set[str]
-
-    # The last percentage that Joule sent. Only the build thread uses it. The thread
-    # does not post a message for each source.
-    _percentage: int | None
-
-    def __init__(
-        self,
-        loop: A.AbstractEventLoop,
-        sender: ProgressSender,
-        folder: L.WorkspaceFolder,
-    ):
-        self._loop = loop
-        self._sender = sender
-        self._name = folder.name
-        self._discovery_token = f"joule/discovery/{folder.uri}"
-        self._index_token = f"joule/import-index/{folder.uri}"
-        self._open = set()
-        self._percentage = None
-
-    async def start(self) -> None:
-        """Creates both tokens and begins the discovery as a spinner."""
-        for token in (self._discovery_token, self._index_token):
-            await self._sender.create_async(token)
-            self._open.add(token)
-
-        self._sender.begin(
-            self._discovery_token,
-            L.WorkDoneProgressBegin(title=f"Discovering Jsonnet sources: {self._name}"),
-        )
-
-    async def finish(self) -> None:
-        """Ends the open tokens. Call it after the build, even on errors."""
-        # The build thread posts its messages before the build ends. The loop runs
-        # the posted callbacks in order, so the barrier runs after the last message.
-        barrier = self._loop.create_future()
-        self._loop.call_soon(barrier.set_result, None)
-        await barrier
-
-        for token in (self._discovery_token, self._index_token):
-            self._end(token)
-
-    @override
-    def on_discovery_done(self, sources: int) -> None:
-        self._post(self._on_discovery_done, sources)
-
-    @override
-    def on_source_collected(self, done: int, total: int) -> None:
-        # The build calls this method once for each source, so the thread skips the
-        # messages that do not change the integer percentage.
-        percentage = done * 100 // total
-
-        if percentage != self._percentage:
-            self._percentage = percentage
-            self._post(self._report, percentage, done, total)
-
-    def _post(self, callback: Callable[..., None], *args: object) -> None:
-        self._loop.call_soon_threadsafe(callback, *args)
-
-    def _on_discovery_done(self, sources: int) -> None:
-        self._end(self._discovery_token)
-
-        self._sender.begin(
-            self._index_token,
-            L.WorkDoneProgressBegin(
-                title=f"Building import index: {self._name}",
-                percentage=0,
-            ),
-        )
-
-        if sources == 0:
-            self._end(self._index_token, message="0 files")
-
-    def _report(self, percentage: int, done: int, total: int) -> None:
-        self._sender.report(
-            self._index_token,
-            L.WorkDoneProgressReport(
+        # The build calls this once for each source. Skip the calls that do not change
+        # the percentage, so that a large workspace does not flood the client.
+        if percentage != last_percentage:
+            last_percentage = percentage
+            value = L.WorkDoneProgressReport(
                 percentage=percentage,
                 message=f"{done}/{total} files",
-            ),
-        )
+            )
+            loop.call_soon_threadsafe(reporter.report, token, value)
 
-    def _end(self, token: str, message: str | None = None) -> None:
-        if token in self._open:
-            self._open.remove(token)
-            self._sender.end(token, L.WorkDoneProgressEnd(message=message))
+    await reporter.create_async(token)
+
+    reporter.begin(
+        token,
+        L.WorkDoneProgressBegin(
+            title=f"Indexing {folder.name}",
+            message="Discovering sources",
+            # Clients can ignore the percentages of the reports if this is missing.
+            percentage=0,
+        ),
+    )
+
+    try:
+        yield on_progress
+    finally:
+        # If the build is very fast, its last reports can still be in the queue of the
+        # loop. Let them run first, so that the end comes after the last report.
+        await A.sleep(0)
+        reporter.end(token, L.WorkDoneProgressEnd())

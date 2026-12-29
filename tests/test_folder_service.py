@@ -1,14 +1,15 @@
 import asyncio as A
+from concurrent.futures import Future
 from pathlib import Path
 from typing import Any
 from unittest import mock
 
 import lsprotocol.types as L
 
-from joule.analysis.imports import BuildObserver, ImportIndex
+from joule.analysis.imports import ImportIndex, OnProgress
 from joule.config import Config, SourcesConfig
 from joule.server import FolderService
-from joule.server._progress import ProgressSender
+from joule.server._progress import NoopProgressReporter, ProgressReporter
 from tests import FakeWorkspaceTestCase
 
 
@@ -16,7 +17,11 @@ class TestFolderService(FakeWorkspaceTestCase):
     def folder_service(self, folder: str | Path) -> FolderService:
         uri = self.root.joinpath(folder).as_uri()
         workspace_folder = L.WorkspaceFolder(uri, "workspace")
-        return FolderService(workspace_folder, Config(sources=self.sources_config))
+        return FolderService(
+            workspace_folder,
+            Config(sources=self.sources_config),
+            NoopProgressReporter(),
+        )
 
     def send(self, service: FolderService, type: L.FileChangeType, path: str):
         service.on_file_event(L.FileEvent(self.root.joinpath(path).as_uri(), type))
@@ -83,16 +88,16 @@ class TestFolderService(FakeWorkspaceTestCase):
             self.assertImportIndexInSync(index)
 
 
-class FakeProgressSender(ProgressSender):
+class FakeProgressReporter(ProgressReporter):
     # Each call is (method, token, value). The value of `create_async` is `None`.
     calls: list[tuple[str, str, object]]
 
     def __init__(self):
         self.calls = []
 
-    async def create_async(self, token: str) -> object:
+    async def create_async(self, token: str) -> Future:
         self.calls.append(("create", token, None))
-        return None
+        return Future()
 
     def begin(self, token: str, value: L.WorkDoneProgressBegin) -> None:
         self.calls.append(("begin", token, value))
@@ -114,102 +119,85 @@ def fail_after_discovery(
     root: Path,
     config: SourcesConfig,
     *,
-    observer: BuildObserver,
+    on_progress: OnProgress,
 ) -> ImportIndex:
     del root, config
-    observer.on_discovery_done(1)
+    on_progress(0, 1)
     raise RuntimeError("The build failed.")
 
 
-def fail_before_discovery_done(
+def fail_before_discovery(
     root: Path,
     config: SourcesConfig,
     *,
-    observer: BuildObserver,
+    on_progress: OnProgress,
 ) -> ImportIndex:
-    del root, config, observer
+    del root, config, on_progress
     raise RuntimeError("The build failed.")
 
 
 class TestFolderServiceProgress(FakeWorkspaceTestCase):
-    def progress_service(self, sender: FakeProgressSender) -> FolderService:
+    def progress_service(self, reporter: FakeProgressReporter) -> FolderService:
         folder = L.WorkspaceFolder(self.root.as_uri(), "workspace")
-        return FolderService(folder, Config(sources=self.sources_config), sender)
+        return FolderService(folder, Config(sources=self.sources_config), reporter)
 
-    def tokens(self) -> tuple[str, str]:
-        uri = self.root.as_uri()
-        return f"joule/discovery/{uri}", f"joule/import-index/{uri}"
+    @property
+    def token(self) -> str:
+        return f"joule/import-index/{self.root.as_uri()}"
 
-    def test_discovery_begins_without_percentage(self):
-        self.provision(self.file("f1.jsonnet"))
-
-        sender = FakeProgressSender()
-        A.run(self.progress_service(sender).start(parallel=False))
-
-        discovery, _ = self.tokens()
-        self.assertEqual(sender.kinds(discovery), ["create", "begin", "end"])
-
-        [begin] = sender.values(discovery, "begin")
-        self.assertIsNone(begin.percentage)
-        self.assertEqual(
-            begin.title,
-            "Discovering Jsonnet sources: workspace",
-        )
-
-    def test_import_index_reports_each_percentage_once(self):
+    def test_reports_each_percentage_once(self):
         self.provision(*(self.file(f"f{i}.jsonnet") for i in range(1, 5)))
 
-        sender = FakeProgressSender()
-        A.run(self.progress_service(sender).start())
+        reporter = FakeProgressReporter()
+        A.run(self.progress_service(reporter).start())
 
-        _, index = self.tokens()
         self.assertEqual(
-            sender.kinds(index),
-            ["create", "begin", "report", "report", "report", "report", "end"],
+            reporter.kinds(self.token),
+            ["create", "begin", *["report"] * 5, "end"],
         )
 
-        [begin] = sender.values(index, "begin")
+        [begin] = reporter.values(self.token, "begin")
+        self.assertEqual(begin.title, "Indexing workspace")
+        self.assertEqual(begin.message, "Discovering sources")
         self.assertEqual(begin.percentage, 0)
 
-        reports = sender.values(index, "report")
         self.assertEqual(
-            [r.percentage for r in reports],
-            [25, 50, 75, 100],
-        )
-        self.assertEqual(
-            [r.message for r in reports],
-            ["1/4 files", "2/4 files", "3/4 files", "4/4 files"],
+            [(r.percentage, r.message) for r in reporter.values(self.token, "report")],
+            [
+                (0, "0/4 files"),
+                (25, "1/4 files"),
+                (50, "2/4 files"),
+                (75, "3/4 files"),
+                (100, "4/4 files"),
+            ],
         )
 
-    def test_import_index_sends_at_most_101_reports(self):
+    def test_sends_at_most_101_reports(self):
         self.provision(*(self.file(f"f{i}.jsonnet") for i in range(200)))
 
-        sender = FakeProgressSender()
-        A.run(self.progress_service(sender).start())
+        reporter = FakeProgressReporter()
+        A.run(self.progress_service(reporter).start())
 
-        _, index = self.tokens()
-        percentages = [r.percentage for r in sender.values(index, "report")]
+        percentages = [r.percentage for r in reporter.values(self.token, "report")]
+        self.assertEqual(percentages, list(range(101)))
+        self.assertEqual(reporter.kinds(self.token)[-1], "end")
 
-        self.assertLessEqual(len(percentages), 101)
-        self.assertEqual(percentages, sorted(set(percentages)))
-        self.assertEqual(percentages[-1], 100)
+    def test_no_sources(self):
+        reporter = FakeProgressReporter()
+        A.run(self.progress_service(reporter).start())
 
-    def test_no_sources_ends_import_index_at_once(self):
-        sender = FakeProgressSender()
-        A.run(self.progress_service(sender).start())
+        self.assertEqual(
+            reporter.kinds(self.token),
+            ["create", "begin", "report", "end"],
+        )
 
-        discovery, index = self.tokens()
-        self.assertEqual(sender.kinds(discovery), ["create", "begin", "end"])
-        self.assertEqual(sender.kinds(index), ["create", "begin", "end"])
-
-        [end] = sender.values(index, "end")
-        self.assertEqual(end.message, "0 files")
+        [report] = reporter.values(self.token, "report")
+        self.assertEqual(report.percentage, 100)
+        self.assertEqual(report.message, "0/0 files")
 
     def test_build_raises_after_discovery(self):
-        self.provision(self.file("f1.jsonnet"))
-
-        sender = FakeProgressSender()
-        service = self.progress_service(sender)
+        reporter = FakeProgressReporter()
+        service = self.progress_service(reporter)
 
         with (
             mock.patch.object(
@@ -221,24 +209,23 @@ class TestFolderServiceProgress(FakeWorkspaceTestCase):
         ):
             A.run(service.start())
 
-        discovery, index = self.tokens()
-        self.assertEqual(sender.kinds(discovery), ["create", "begin", "end"])
-        self.assertEqual(sender.kinds(index), ["create", "begin", "end"])
+        self.assertEqual(
+            reporter.kinds(self.token),
+            ["create", "begin", "report", "end"],
+        )
 
-    def test_build_raises_before_discovery_done(self):
-        sender = FakeProgressSender()
-        service = self.progress_service(sender)
+    def test_build_raises_before_discovery(self):
+        reporter = FakeProgressReporter()
+        service = self.progress_service(reporter)
 
         with (
             mock.patch.object(
                 ImportIndex,
                 "build_in_parallel",
-                new=fail_before_discovery_done,
+                new=fail_before_discovery,
             ),
             self.assertRaises(RuntimeError),
         ):
             A.run(service.start())
 
-        discovery, index = self.tokens()
-        self.assertEqual(sender.kinds(discovery), ["create", "begin", "end"])
-        self.assertEqual(sender.kinds(index), ["create", "end"])
+        self.assertEqual(reporter.kinds(self.token), ["create", "begin", "end"])

@@ -7,7 +7,7 @@ from lsprotocol import types as L
 from joule.analysis.imports import ImportIndex
 from joule.config import Config
 
-from ._progress import FolderProgress, ProgressSender
+from ._progress import ProgressReporter, folder_progress
 
 
 class FolderService:
@@ -17,7 +17,7 @@ class FolderService:
     _folder: L.WorkspaceFolder
 
     # Sends the progress of the load. `None` if the client does not show progress.
-    _sender: ProgressSender | None
+    _reporter: ProgressReporter
 
     # File events that arrive before the index exists.
     _pending_events: list[L.FileEvent]
@@ -26,12 +26,12 @@ class FolderService:
         self,
         folder: L.WorkspaceFolder,
         config: Config,
-        sender: ProgressSender | None = None,
+        reporter: ProgressReporter,
     ):
         self.index = None
         self._folder = folder
         self._config = config
-        self._sender = sender
+        self._reporter = reporter
         self._pending_events = []
 
     @cached_property
@@ -48,15 +48,15 @@ class FolderService:
         return self.opened_root.resolve()
 
     async def start(self, parallel: bool = True) -> None:
-        progress = await self._start_progress()
-
-        try:
+        # The progress ends only after the index is complete. A client that sees the end
+        # of the progress can then use the index at once.
+        async with folder_progress(self._reporter, self._folder) as on_progress:
             build = ImportIndex.build_in_parallel if parallel else ImportIndex.build
             self.index = await A.to_thread(
                 build,
                 self.root,
                 self._config.sources,
-                observer=progress,
+                on_progress=on_progress,
             )
 
             # The build can already see some of these changes. The events are
@@ -65,19 +65,6 @@ class FolderService:
                 self.on_file_event(event)
 
             self._pending_events.clear()
-        finally:
-            # End the progress only after the index is complete. A client that sees
-            # the end of the progress can then use the index at once.
-            if progress is not None:
-                await progress.finish()
-
-    async def _start_progress(self) -> FolderProgress | None:
-        if self._sender is None:
-            return None
-
-        progress = FolderProgress(A.get_running_loop(), self._sender, self._folder)
-        await progress.start()
-        return progress
 
     def on_file_event(self, event: L.FileEvent):
         match self.index:

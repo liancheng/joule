@@ -1,23 +1,7 @@
 from textwrap import dedent
-from typing import override
 
-from joule.analysis.imports import BuildObserver, ImportIndex
+from joule.analysis.imports import ImportIndex
 from tests import FakeWorkspaceTestCase
-
-
-class RecordingObserver(BuildObserver):
-    calls: list[tuple[str, int] | tuple[str, int, int]]
-
-    def __init__(self):
-        self.calls = []
-
-    @override
-    def on_discovery_done(self, sources: int):
-        self.calls.append(("on_discovery_done", sources))
-
-    @override
-    def on_source_collected(self, done: int, total: int):
-        self.calls.append(("on_source_collected", done, total))
 
 
 class TestImportIndex(FakeWorkspaceTestCase):
@@ -393,7 +377,7 @@ class TestImportIndex(FakeWorkspaceTestCase):
                 f"ImportIndex(root={str(self.root)!r}, 1 edges)",
             )
 
-    def test_build_observer(self):
+    def test_build_progress(self):
         self.provision(
             self.file("f1.jsonnet", 'import "f2.libsonnet"'),
             self.file("f2.libsonnet", "1"),
@@ -402,15 +386,15 @@ class TestImportIndex(FakeWorkspaceTestCase):
             self.file("data.json", "{}"),
         )
 
-        observer = RecordingObserver()
-        ImportIndex.build(self.root, self.sources_config, observer=observer)
+        calls: list[tuple[int, int]] = []
+
+        ImportIndex.build(
+            self.root,
+            self.sources_config,
+            on_progress=lambda done, total: calls.append((done, total)),
+        )
 
         self.assertEqual(
-            observer.calls,
-            [
-                ("on_discovery_done", 3),
-                ("on_source_collected", 1, 3),
-                ("on_source_collected", 2, 3),
-                ("on_source_collected", 3, 3),
-            ],
+            calls,
+            [(i, 3) for i in range(4)],
         )
