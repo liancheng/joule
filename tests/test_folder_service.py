@@ -7,17 +7,17 @@ from unittest import mock
 import lsprotocol.types as L
 
 from joule.analysis.imports import ImportIndex, OnProgress
-from joule.config import Config, SourcesConfig
+from joule.config import SourcesConfig
 from joule.server import FolderService
 from joule.server._progress import NoopReporter, ProgressReporter
 from tests import FakeWorkspaceTestCase
 
 
 class TestFolderService(FakeWorkspaceTestCase):
-    def folder_service(self, folder: str | Path) -> FolderService:
-        uri = self.root.joinpath(folder).as_uri()
-        workspace_folder = L.WorkspaceFolder(uri, "workspace")
-        return FolderService(workspace_folder, Config(sources=self.sources_config))
+    def folder_service(self, path: str | Path) -> FolderService:
+        uri = self.root.joinpath(path).as_uri()
+        folder = L.WorkspaceFolder(uri, "workspace")
+        return FolderService(folder, self.sources_config)
 
     def send(self, service: FolderService, type: L.FileChangeType, path: str):
         service.on_file_event(L.FileEvent(self.root.joinpath(path).as_uri(), type))
@@ -135,7 +135,7 @@ def fail_before_discovery(
 class TestFolderServiceProgress(FakeWorkspaceTestCase):
     def folder_service(self) -> FolderService:
         folder = L.WorkspaceFolder(self.root.as_uri(), "workspace")
-        return FolderService(folder, Config(sources=self.sources_config))
+        return FolderService(folder, self.sources_config)
 
     @property
     def token(self) -> str:

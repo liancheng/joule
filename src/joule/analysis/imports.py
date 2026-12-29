@@ -311,7 +311,7 @@ class ImportIndex:
         on_progress: OnProgress,
     ) -> Self:
         index = cls(root, config)
-        sources = discover_sources(config, root)
+        sources = discover_sources(root, config)
         total = len(sources)
         resolver = index.resolver()
         collect_fn = functools.partial(collect_importees, resolver=resolver)

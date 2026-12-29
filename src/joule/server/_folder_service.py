@@ -6,7 +6,7 @@ from pathlib import Path
 from lsprotocol import types as L
 
 from joule.analysis.imports import ImportIndex
-from joule.config import Config
+from joule.config import SourcesConfig
 
 from ._progress import ProgressReporter
 
@@ -15,12 +15,12 @@ class FolderService:
     folder: L.WorkspaceFolder
     index: ImportIndex | None
 
-    _config: Config
+    _config: SourcesConfig
 
-    # File events that arrive before the index exists.
+    # File events arrived while building the index.
     _pending_events: list[L.FileEvent]
 
-    def __init__(self, folder: L.WorkspaceFolder, config: Config):
+    def __init__(self, folder: L.WorkspaceFolder, config: SourcesConfig):
         self.index = None
         self.folder = folder
         self._config = config
@@ -71,7 +71,7 @@ class FolderService:
             build: Callable = partial(
                 ImportIndex.build_in_parallel if parallel else ImportIndex.build,
                 root=self.root,
-                config=self._config.sources,
+                config=self._config,
                 on_progress=on_progress,
             )
 
@@ -92,27 +92,23 @@ class FolderService:
             reporter.end(token, L.WorkDoneProgressEnd())
 
     def on_file_event(self, event: L.FileEvent):
-        match self.index:
-            case None:
-                self._pending_events.append(event)
-            case index:
-                path = Path.from_uri(event.uri)
+        if self.index is None:
+            self._pending_events.append(event)
+        else:
+            path = Path.from_uri(event.uri)
 
-                if (
-                    path.is_relative_to(self.opened_root)
-                    and self.opened_root != self.root
-                ):
-                    # Converts symlinked paths to their real paths, since source
-                    # discovery and import resolution do not follow symplinks.
-                    path = self.root.joinpath(path.relative_to(self.opened_root))
+            if path.is_relative_to(self.opened_root) and self.opened_root != self.root:
+                # Converts symlinked paths to their real paths, since source discovery
+                # and import resolution do not follow symplinks.
+                path = self.root.joinpath(path.relative_to(self.opened_root))
 
-                match event.type:
-                    case L.FileChangeType.Created:
-                        index.on_file_created(path)
-                    case L.FileChangeType.Changed:
-                        index.on_file_changed(path)
-                    case L.FileChangeType.Deleted:
-                        index.on_file_deleted(path)
+            match event.type:
+                case L.FileChangeType.Created:
+                    self.index.on_file_created(path)
+                case L.FileChangeType.Changed:
+                    self.index.on_file_changed(path)
+                case L.FileChangeType.Deleted:
+                    self.index.on_file_deleted(path)
 
     @property
     def ready(self) -> bool:

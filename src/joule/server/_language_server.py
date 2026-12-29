@@ -65,7 +65,7 @@ async def initialized(ls: JouleLanguageServer, _: L.InitializedParams):
     reporter = ls.work_done_progress if supports_progress(ls) else NoopReporter()
 
     for uri, folder in folders.items():
-        ls.services[uri] = service = FolderService(folder, config)
+        ls.services[uri] = service = FolderService(folder, config.sources)
         await watch_files(ls, folder)
         await service.start(parallel=True, reporter=reporter)
 
