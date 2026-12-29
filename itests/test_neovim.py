@@ -33,6 +33,19 @@ class TestNeovim(NeovimTestCase):
             default=[],
         )
 
+    def test_progress_report(self):
+        self.index_workspace(
+            self.fake_document("f1.libsonnet", "null"),
+            self.fake_document("f2.libsonnet", "null"),
+            self.fake_document("f3.libsonnet", "null"),
+            self.fake_document("f4.libsonnet", "null"),
+        )
+
+        self.assertCountEqual(
+            self.assertIsDefined(self.itest.reported_percentages()),
+            [0, 25, 50, 75, 100],
+        )
+
     def test_definition(self):
         self.index_workspace(
             f1 := self.fake_document(

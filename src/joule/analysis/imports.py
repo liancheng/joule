@@ -35,7 +35,7 @@ def import_cursor() -> ts.QueryCursor:
 type Importees = dict[str, Path | None]
 
 
-def collect_importees(path: Path, resolver: ImportResolver) -> Importees:
+def collect_importees(resolver: ImportResolver, path: Path) -> Importees:
     try:
         source = path.read_bytes()
     except OSError:
@@ -235,7 +235,7 @@ class ImportIndex:
     def on_file_changed(self, path: Path):
         if self.is_source(path):
             resolver = self.resolver()
-            importees = collect_importees(path, resolver)
+            importees = collect_importees(resolver, path)
             self._sync_imports(path, importees)
 
     def on_file_deleted(self, path: Path):
@@ -314,7 +314,7 @@ class ImportIndex:
         sources = discover_sources(root, config)
         total = len(sources)
         resolver = index.resolver()
-        collect_fn = functools.partial(collect_importees, resolver=resolver)
+        collect_fn = functools.partial(collect_importees, resolver)
 
         on_progress(0, total)
         results = zip(sources, mapper(collect_fn, sources))
@@ -358,11 +358,7 @@ class ImportIndex:
                 self._imported_by[resolved].add(importer)
 
     def _refresh(self, path: Path, resolver: ImportResolver):
-        """Re-resolves imports in a source file pointed by `path`.
-
-        This method does not re-parse the source file, so the content of the source file
-        must not have changed since the last time it was resolved.
-        """
+        """Re-resolves imports in a source file without re-parsing it."""
         importees = {
             raw: resolver.resolve(path, raw)
             for raw in self._raw_importees.get(path, set())

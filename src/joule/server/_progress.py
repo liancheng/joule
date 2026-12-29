@@ -4,30 +4,18 @@ import lsprotocol.types as L
 
 
 class ProgressReporter(Protocol):
-    """Sends the work done progress messages to the LSP client.
-
-    The `work_done_progress` attribute of a `pygls` server implements this protocol.
-    Call the methods only on the event loop.
-    """
-
-    async def create_async(self, token: str) -> object: ...
-
-    def begin(self, token: str, value: L.WorkDoneProgressBegin) -> None: ...
-
-    def report(self, token: str, value: L.WorkDoneProgressReport) -> None: ...
-
-    def end(self, token: str, value: L.WorkDoneProgressEnd) -> None: ...
-
-
-class NoopReporter(ProgressReporter):
     async def create_async(self, token: str) -> object:
-        pass
+        del token
+        return None
 
     def begin(self, token: str, value: L.WorkDoneProgressBegin) -> None:
-        pass
+        del token, value
 
     def report(self, token: str, value: L.WorkDoneProgressReport) -> None:
-        pass
+        del token, value
 
     def end(self, token: str, value: L.WorkDoneProgressEnd) -> None:
-        pass
+        del token, value
+
+
+class NoopReporter(ProgressReporter): ...

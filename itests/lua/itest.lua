@@ -1,31 +1,53 @@
--- Helpers that the Python integration tests call through pynvim, for example
--- `nvim.lua.joule_itest.wait_indexed(timeout)`.
---
--- Only plain data crosses the RPC boundary: numbers, strings, lists, and tables.
--- Lua objects, such as LSP clients and callbacks, stay in this module.
-
+---A helper Lua module for interating with Neovim in Python integration tests.
+---
+---For simplicity, this module has the following assumption about the integration tests:
+--- * There is at most one Joule server launched by Neovim, shared by all buffers.
+--- * There is at most one workspace folder.
 local M = {}
 
--- The tokens of the progress reports that ended.
-local ended_progress = {}
-
---- Configures and enables Joule.
+---Tracks the index building progress.
+---@class Progress
 ---
---- Before Joule starts, record the tokens of the progress reports that end. Joule
---- ends the progress of a folder only after its import index is complete. If the
---- recording started later, a test could miss an early end.
+---@field percentages integer[]
+---@field ended boolean
+
+---@alias ProgressToken string
+---@type table<ProgressToken, Progress>
+local tracked_progress = {}
+
+---Configures and enables Joule with progress tracking.
 ---
 ---@param cmd string[] The command that starts Joule.
 function M.setup(cmd)
   vim.api.nvim_create_autocmd("LspProgress", {
+    pattern = "begin",
+    callback = function(event)
+      local data = event.data --[[@as vim.event.lspprogress.data]]
+      ---@type Progress
+      tracked_progress[data.params.token] = { percentages = {}, ended = false }
+    end,
+  })
+
+  vim.api.nvim_create_autocmd("LspProgress", {
+    pattern = "report",
+    callback = function(event)
+      local data = event.data --[[@as vim.event.lspprogress.data]]
+      local report = data.params.value --[[@as lsp.WorkDoneProgressReport]]
+      local percentages = tracked_progress[data.params.token].percentages
+      table.insert(percentages, report.percentage)
+    end,
+  })
+
+  vim.api.nvim_create_autocmd("LspProgress", {
     pattern = "end",
     callback = function(event)
-      ended_progress[event.data.params.token] = true
+      local data = event.data --[[@as vim.event.lspprogress.data]]
+      tracked_progress[data.params.token].ended = true
     end,
   })
 
   vim.lsp.config("joule", {
-    cmd = { cmd, "serve" },
+    cmd = cmd,
     filetypes = { "jsonnet" },
     root_markers = { ".git" },
   })
@@ -38,44 +60,55 @@ local function get_client()
   return vim.lsp.get_clients({ name = "joule" })[1]
 end
 
---- Waits until Joule attached to the buffer and completed its initialization.
+---Waits until Joule attached to the buffer and completed its initialization.
 ---
----@param timeout integer In milliseconds.
+---@param timeout integer In milliseconds, defaults to 20,000.
 ---@return boolean
 function M.wait_attached(timeout)
+  timeout = timeout or 20000
   return vim.wait(timeout, function()
     local client = get_client()
     return client ~= nil and client.initialized == true
   end, 50)
 end
 
---- Waits until Joule ended the progress of an import index.
+---Waits until Joule ended the progress of building the import index.
 ---
---- Match the token by its prefix. Neovim makes the URI of the workspace folder, and
---- its encoding can be different from the URI that the test makes.
----
----@param timeout integer In milliseconds.
+---@param timeout integer In milliseconds, defaults to 20,000.
 ---@return boolean
 function M.wait_indexed(timeout)
+  timeout = timeout or 20000
   return vim.wait(timeout, function()
-    for token in pairs(ended_progress) do
+    for token, progress in pairs(tracked_progress) do
       if vim.startswith(token, "joule/import-index/") then
-        return true
+        return progress.ended
       end
     end
     return false
   end, 50)
 end
 
---- Sends an LSP request to Joule, and returns the result.
+---Returns reported progress percentages.
 ---
---- An error response or a timeout raises an error.
+---@return integer[]?
+function M.reported_percentages()
+  assert(#tracked_progress <= 1, "More than one progress tracked.")
+  for _, progress in pairs(tracked_progress) do
+    return progress.percentages
+  end
+  return nil
+end
+
+---Sends an LSP request to Joule, and returns the result.
+---
+---An error response or a timeout raises an error.
 ---
 ---@param method string
 ---@param params table
----@param timeout integer In milliseconds.
+---@param timeout integer In milliseconds, defaults to 20,000.
 ---@return any
 function M.request(method, params, timeout)
+  timeout = timeout or 20000
   local client = assert(get_client(), "Joule is not attached")
   local response, err = client:request_sync(method, params, timeout)
 

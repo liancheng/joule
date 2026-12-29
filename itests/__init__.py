@@ -11,9 +11,6 @@ from lsprotocol.converters import get_converter
 from tests import FakeWorkspaceTestCase
 from tests.dsl import Provisionable
 
-# The time that a test waits for Joule, in milliseconds.
-TIMEOUT_MS = 20_000
-
 T = TypeVar("T")
 
 
@@ -32,7 +29,7 @@ class NeovimTestCase(FakeWorkspaceTestCase):
             for name in ("CONFIG", "DATA", "STATE", "CACHE")
         }
 
-        # Launches a headless Neovim instance with `itest.lua` loaded as `itest`.
+        # Launches a headless Neovim instance with the `itest` helper module loaded.
         with mock.patch.dict(os.environ, env):
             runtimepath = Path(__file__).parent.as_posix()
             nvim_argv = ["nvim", "--embed", "--headless", "--clean", "-n", "-i", "NONE"]
@@ -43,7 +40,7 @@ class NeovimTestCase(FakeWorkspaceTestCase):
             self.itest = self.nvim.lua.itest
 
             joule_bin = Path(sys.executable).with_name("joule").as_posix()
-            self.itest.setup(joule_bin)
+            self.itest.setup([joule_bin, "serve"])
 
         def stop():
             # Ignores the `EOFError` caused by the broken pipe when the child `nvim` quits.
@@ -55,7 +52,7 @@ class NeovimTestCase(FakeWorkspaceTestCase):
 
     def request(self, method: str, params: Any, result_type: type[T], default: T) -> T:
         conv = get_converter()
-        result = self.itest.request(method, conv.unstructure(params), TIMEOUT_MS)
+        result = self.itest.request(method, conv.unstructure(params))
         return conv.structure(result or default, result_type)
 
     def index_workspace(self, *entries: Provisionable):
@@ -67,11 +64,11 @@ class NeovimTestCase(FakeWorkspaceTestCase):
         self.nvim.command("set filetype=jsonnet")
 
         self.assertTrue(
-            self.itest.wait_attached(TIMEOUT_MS),
+            self.itest.wait_attached(),
             "Joule did not attach.",
         )
 
         self.assertTrue(
-            self.itest.wait_indexed(TIMEOUT_MS),
+            self.itest.wait_indexed(),
             f"Joule did not index {self.root}",
         )
