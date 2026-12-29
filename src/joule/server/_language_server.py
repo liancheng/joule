@@ -14,7 +14,7 @@ from joule.features import (
 )
 from joule.maybe import maybe, optional
 from joule.server import WorkspaceDocumentStore
-from joule.server._progress import NoopProgressReporter, ProgressReporter
+from joule.server._progress import NoopReporter
 from joule.workspace import analyze_document
 
 from ._folder_service import FolderService
@@ -62,20 +62,12 @@ async def load_config(ls: JouleLanguageServer) -> Config:
 async def initialized(ls: JouleLanguageServer, _: L.InitializedParams):
     config = await load_config(ls)
     folders: dict[str, L.WorkspaceFolder] = ls.workspace.folders
-    reporter: ProgressReporter = (
-        ls.work_done_progress if supports_progress(ls) else NoopProgressReporter()
-    )
+    reporter = ls.work_done_progress if supports_progress(ls) else NoopReporter()
 
-    ls.services = {
-        uri: FolderService(folder, config, reporter) for uri, folder in folders.items()
-    }
-
-    # Watch the files before the build starts. Thus the services can queue the
-    # changes that occur during the build.
-    await watch_files(ls)
-
-    for service in ls.services.values():
-        await service.start()
+    for uri, folder in folders.items():
+        ls.services[uri] = service = FolderService(folder, config)
+        await watch_files(ls, folder)
+        await service.start(parallel=True, reporter=reporter)
 
 
 def supports_progress(ls: LanguageServer) -> bool:
@@ -89,7 +81,7 @@ def supports_progress(ls: LanguageServer) -> bool:
     )
 
 
-async def watch_files(ls: LanguageServer):
+async def watch_files(ls: LanguageServer, folder: L.WorkspaceFolder):
     supported = (
         optional(
             _
@@ -101,9 +93,9 @@ async def watch_files(ls: LanguageServer):
     )
 
     if supported:
-        # Watch all files, not only sources. Files such as `.json` files are also
-        # import targets.
-        watcher = L.FileSystemWatcher(glob_pattern="**/*")
+        # Watch all files. Files such as `.json` files are also import targets.
+        pattern = L.RelativePattern(base_uri=folder, pattern="**/*")
+        watcher = L.FileSystemWatcher(glob_pattern=pattern)
         options = L.DidChangeWatchedFilesRegistrationOptions(watchers=[watcher])
         registration = L.Registration(
             id="joule/watch-files",

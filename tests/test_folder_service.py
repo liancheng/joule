@@ -9,7 +9,7 @@ import lsprotocol.types as L
 from joule.analysis.imports import ImportIndex, OnProgress
 from joule.config import Config, SourcesConfig
 from joule.server import FolderService
-from joule.server._progress import NoopProgressReporter, ProgressReporter
+from joule.server._progress import NoopReporter, ProgressReporter
 from tests import FakeWorkspaceTestCase
 
 
@@ -17,11 +17,7 @@ class TestFolderService(FakeWorkspaceTestCase):
     def folder_service(self, folder: str | Path) -> FolderService:
         uri = self.root.joinpath(folder).as_uri()
         workspace_folder = L.WorkspaceFolder(uri, "workspace")
-        return FolderService(
-            workspace_folder,
-            Config(sources=self.sources_config),
-            NoopProgressReporter(),
-        )
+        return FolderService(workspace_folder, Config(sources=self.sources_config))
 
     def send(self, service: FolderService, type: L.FileChangeType, path: str):
         service.on_file_event(L.FileEvent(self.root.joinpath(path).as_uri(), type))
@@ -42,7 +38,7 @@ class TestFolderService(FakeWorkspaceTestCase):
         # The build also sees the changes. Then the service applies the queued events
         # again.
         self.assertFalse(service.ready)
-        A.run(service.start(parallel=False))
+        A.run(service.start(parallel=False, reporter=NoopReporter()))
 
         index = self.assertIsDefined(service.index)
         self.assertImports(index, importer=f3, importees=[f1])
@@ -57,7 +53,7 @@ class TestFolderService(FakeWorkspaceTestCase):
         )
 
         service = self.folder_service("link")
-        A.run(service.start(parallel=False))
+        A.run(service.start(parallel=False, reporter=NoopReporter()))
 
         self.provision(self.file("real/f1.jsonnet", 'import "f2.libsonnet"'))
         self.send(service, L.FileChangeType.Changed, "link/f1.jsonnet")
@@ -76,7 +72,7 @@ class TestFolderService(FakeWorkspaceTestCase):
         )
 
         service = self.folder_service("link")
-        A.run(service.start(parallel=False))
+        A.run(service.start(parallel=False, reporter=NoopReporter()))
 
         self.provision(self.file("real/f1.jsonnet", 'import "f2.libsonnet"'))
         self.send(service, L.FileChangeType.Changed, "real/f1.jsonnet")
@@ -137,9 +133,9 @@ def fail_before_discovery(
 
 
 class TestFolderServiceProgress(FakeWorkspaceTestCase):
-    def progress_service(self, reporter: FakeProgressReporter) -> FolderService:
+    def folder_service(self) -> FolderService:
         folder = L.WorkspaceFolder(self.root.as_uri(), "workspace")
-        return FolderService(folder, Config(sources=self.sources_config), reporter)
+        return FolderService(folder, Config(sources=self.sources_config))
 
     @property
     def token(self) -> str:
@@ -149,7 +145,7 @@ class TestFolderServiceProgress(FakeWorkspaceTestCase):
         self.provision(*(self.file(f"f{i}.jsonnet") for i in range(1, 5)))
 
         reporter = FakeProgressReporter()
-        A.run(self.progress_service(reporter).start())
+        A.run(self.folder_service().start(parallel=False, reporter=reporter))
 
         self.assertEqual(
             reporter.kinds(self.token),
@@ -176,7 +172,7 @@ class TestFolderServiceProgress(FakeWorkspaceTestCase):
         self.provision(*(self.file(f"f{i}.jsonnet") for i in range(200)))
 
         reporter = FakeProgressReporter()
-        A.run(self.progress_service(reporter).start())
+        A.run(self.folder_service().start(parallel=False, reporter=reporter))
 
         percentages = [r.percentage for r in reporter.values(self.token, "report")]
         self.assertEqual(percentages, list(range(101)))
@@ -184,7 +180,7 @@ class TestFolderServiceProgress(FakeWorkspaceTestCase):
 
     def test_no_sources(self):
         reporter = FakeProgressReporter()
-        A.run(self.progress_service(reporter).start())
+        A.run(self.folder_service().start(parallel=False, reporter=reporter))
 
         self.assertEqual(
             reporter.kinds(self.token),
@@ -197,17 +193,13 @@ class TestFolderServiceProgress(FakeWorkspaceTestCase):
 
     def test_build_raises_after_discovery(self):
         reporter = FakeProgressReporter()
-        service = self.progress_service(reporter)
+        service = self.folder_service()
 
         with (
-            mock.patch.object(
-                ImportIndex,
-                "build_in_parallel",
-                new=fail_after_discovery,
-            ),
+            mock.patch.object(ImportIndex, "build", new=fail_after_discovery),
             self.assertRaises(RuntimeError),
         ):
-            A.run(service.start())
+            A.run(service.start(parallel=False, reporter=reporter))
 
         self.assertEqual(
             reporter.kinds(self.token),
@@ -216,16 +208,12 @@ class TestFolderServiceProgress(FakeWorkspaceTestCase):
 
     def test_build_raises_before_discovery(self):
         reporter = FakeProgressReporter()
-        service = self.progress_service(reporter)
+        service = self.folder_service()
 
         with (
-            mock.patch.object(
-                ImportIndex,
-                "build_in_parallel",
-                new=fail_before_discovery,
-            ),
+            mock.patch.object(ImportIndex, "build", new=fail_before_discovery),
             self.assertRaises(RuntimeError),
         ):
-            A.run(service.start())
+            A.run(service.start(parallel=False, reporter=reporter))
 
         self.assertEqual(reporter.kinds(self.token), ["create", "begin", "end"])
