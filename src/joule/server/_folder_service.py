@@ -8,7 +8,7 @@ from lsprotocol import types as L
 from joule.analysis.imports import ImportIndex
 from joule.config import SourcesConfig
 
-from ._progress import ProgressReporter
+from ._progress import ProgressReporter, indexing_progress
 
 
 class FolderService:
@@ -27,6 +27,10 @@ class FolderService:
         self._pending_events = []
 
     @cached_property
+    def progress_token(self) -> str:
+        return f"joule/import-index/{self.folder.uri}"
+
+    @cached_property
     def opened_root(self) -> Path:
         """The unresolved absolute root path editors sent for this workspace folder,
 
@@ -40,34 +44,11 @@ class FolderService:
         return self.opened_root.resolve()
 
     async def start(self, parallel: bool, reporter: ProgressReporter) -> None:
-        loop = A.get_running_loop()
-        token = f"joule/import-index/{self.folder.uri}"
-        last_percentage: int | None = None
+        title = f"Indexing {self.folder.name}"
 
-        def on_progress(done: int, total: int) -> None:
-            nonlocal last_percentage
-            percentage = done * 100 // total if total > 0 else 100
-
-            if percentage == last_percentage:
-                return
-
-            last_percentage = percentage
-            message = f"{done}/{total} files"
-            report = L.WorkDoneProgressReport(message=message, percentage=percentage)
-            loop.call_soon_threadsafe(reporter.report, token, report)
-
-        await reporter.create_async(token)
-
-        reporter.begin(
-            token,
-            L.WorkDoneProgressBegin(
-                title=f"Indexing {self.folder.name}",
-                message="Discovering sources",
-                percentage=0,
-            ),
-        )
-
-        try:
+        async with indexing_progress(
+            reporter, self.progress_token, title
+        ) as on_progress:
             build: Callable = partial(
                 ImportIndex.build_in_parallel if parallel else ImportIndex.build,
                 root=self.root,
@@ -82,14 +63,6 @@ class FolderService:
                 self.on_file_event(event)
 
             self._pending_events.clear()
-
-        finally:
-            # The thread building the index queues progress report callbacks on the
-            # event loop through `call_soon_threadsafe`. But `to_thread` can complete
-            # without yielding to the event loop. Yielding once with `sleep(0)` allows
-            # queued callbackes to run in order.
-            await A.sleep(0)
-            reporter.end(token, L.WorkDoneProgressEnd())
 
     def on_file_event(self, event: L.FileEvent):
         if self.index is None:

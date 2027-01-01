@@ -41,7 +41,7 @@ class TestNeovim(NeovimTestCase):
             self.fake_document("f4.libsonnet", "null"),
         )
 
-        self.assertCountEqual(
+        self.assertListEqual(
             self.assertIsDefined(self.itest.reported_percentages()),
             [0, 25, 50, 75, 100],
         )

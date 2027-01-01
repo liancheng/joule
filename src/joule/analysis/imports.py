@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterable
 from collections.abc import Set as AbstractSet
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Self, override
+from typing import Annotated, Self, override
 
 import tree_sitter as ts
 from gitignore_parser import parse_gitignore_str
@@ -125,10 +125,13 @@ class ImportResolver:
             return result
 
 
-# Receives the progress of an `ImportIndex` build as `(done, total)` source counts. The
-# first call is `(0, total)`, when the discovery is done. The build makes the calls from
-# the thread that runs it.
-type OnProgress = Callable[[int, int], None]
+type OnProgress = Callable[
+    [
+        Annotated[int, "done"],
+        Annotated[int, "total"],
+    ],
+    None,
+]
 
 
 def noop_progress(done: int, total: int) -> None:

@@ -49,7 +49,7 @@ function M.setup(cmd)
   vim.lsp.config("joule", {
     cmd = cmd,
     filetypes = { "jsonnet" },
-    root_markers = { ".git" },
+    root_markers = { "__ROOT__" },
   })
 
   vim.lsp.enable("joule")
@@ -92,7 +92,7 @@ end
 ---
 ---@return integer[]?
 function M.reported_percentages()
-  assert(#tracked_progress <= 1, "More than one progress tracked.")
+  assert(vim.tbl_count(tracked_progress) <= 1, "More than one progress tracked.")
   for _, progress in pairs(tracked_progress) do
     return progress.percentages
   end

@@ -56,8 +56,8 @@ class NeovimTestCase(FakeWorkspaceTestCase):
         return conv.structure(result or default, result_type)
 
     def index_workspace(self, *entries: Provisionable):
-        # Provisions a fake workspace root marker.
-        self.provision(self.dir(".git/"), *entries)
+        # Provisions the workspace root marker.
+        self.provision(self.file("__ROOT__"), *entries)
 
         self.nvim.command(f"cd {self.root}")
         self.nvim.command("enew")
